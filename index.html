@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>リアル探し物ビンゴ AR v2</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<style>
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --glass: rgba(10, 15, 28, 0.80);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --r-col: #38bdf8;
+    --sr-col: #c084fc;
+    --ssr-col: #fbbf24;
+    --lr-col: #ff3b81;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #080d18;
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    touch-action: manipulation;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    background: #080d18;
+  }
+
+  #videoEl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* Start screen */
+  #startScreen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(18px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
+    background:
+      radial-gradient(circle at 15% 18%, rgba(56, 189, 248, 0.22), transparent 44%),
+      radial-gradient(circle at 85% 22%, rgba(255, 59, 129, 0.20), transparent 44%),
+      radial-gradient(circle at 50% 84%, rgba(251, 191, 36, 0.16), transparent 46%),
+      linear-gradient(180deg, #0b1222 0%, #070b14 100%);
+    z-index: 30;
+    text-align: center;
+    overflow-y: auto;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    margin-bottom: 10px;
+  }
+
+  #startScreen h1 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    letter-spacing: 0.02em;
+  }
+
+  #startScreen p.sub {
+    margin: 0 0 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    max-width: 340px;
+  }
+
+  .rarity-legend {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .r-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .r-R { color: var(--r-col); }
+  .r-SR { color: var(--sr-col); }
+  .r-SSR { color: var(--ssr-col); }
+  .r-LR { color: var(--lr-col); box-shadow: 0 0 10px rgba(255, 59, 129, 0.4); }
+
+  .seg-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    max-width: 340px;
+    margin-bottom: 10px;
+  }
+
+  .seg-btn {
+    flex: 1;
+    border-radius: 12px;
+    padding: 10px 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(15, 23, 42, 0.72);
+    color: #94a3b8;
+  }
+
+  .seg-btn.active {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(56, 189, 248, 0.75);
+    color: #f0f9ff;
+  }
+
+  #customPreviewNote {
+    font-size: 11.5px;
+    color: #e9d5ff;
+    margin-bottom: 10px;
+    min-height: 16px;
+  }
+
+  .btn-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .btn {
+    border: 0;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 14.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #059669, #34d399);
+    color: #042f2e;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.34);
+  }
+
+  .btn-custom {
+    background: rgba(192, 132, 252, 0.20);
+    border: 1px solid rgba(192, 132, 252, 0.55);
+    color: #f3e8ff;
+  }
+
+  .btn-ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 13px;
+    padding: 10px 14px;
+  }
+
+  .note {
+    margin-top: 10px;
+    font-size: 10.5px;
+    color: #94a3b8;
+    line-height: 1.45;
+    max-width: 340px;
+  }
+
+  /* Custom picker modal */
+  #pickerModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 10, 18, 0.96);
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+  }
+  #pickerModal.open { display: flex; }
+
+  .picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .picker-head h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .picker-count {
+    font-size: 13px;
+    font-weight: 800;
+    color: #34d399;
+  }
+
+  .filter-bar {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+
+  .f-chip {
+    flex: 0 0 auto;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(30, 41, 59, 0.7);
+    color: #cbd5e1;
+    cursor: pointer;
+  }
+  .f-chip.active {
+    background: rgba(56, 189, 248, 0.25);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  #pickerGrid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding-bottom: 10px;
+  }
+
+  .p-card {
+    position: relative;
+    border-radius: 11px;
+    padding: 8px 4px 7px;
+    background: rgba(30, 41, 59, 0.65);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    text-align: center;
+    cursor: pointer;
+  }
+  .p-card.selected {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: #34d399;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.35) inset;
+  }
+  .p-card .emoji { font-size: 20px; }
+  .p-card .label { font-size: 11px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+  .p-card .rtag {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    font-size: 8.5px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .p-card .rtag.R { color: var(--r-col); }
+  .p-card .rtag.SR { color: var(--sr-col); }
+  .p-card .rtag.SSR { color: var(--ssr-col); }
+  .p-card .rtag.LR { color: var(--lr-col); }
+
+  .picker-foot {
+    display: flex;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  /* Active top HUD */
+  #hudTop {
+    position: fixed;
+    top: calc(10px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ssr-col); }
+  .dot.ready { background: #34d399; }
+  .dot.error { background: #f87171; }
+
+  #toastBanner {
+    position: fixed;
+    top: calc(54px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%) scale(0.92);
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 14.5px;
+    font-weight: 900;
+    background: rgba(16, 185, 129, 0.95);
+    color: #022c22;
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 25;
+    white-space: nowrap;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  #toastBanner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #toastBanner.gold { background: rgba(251, 191, 36, 0.96); color: #451a03; }
+
+  /* Bottom dock */
+  #bingoDock {
+    position: fixed;
+    bottom: calc(10px + var(--safe-bottom));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 20;
+  }
+
+  #boardWrap {
+    background: rgba(9, 14, 24, 0.80);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    padding: 7px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  #boardGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .cell {
+    position: relative;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 11px;
+    padding: 7px 3px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 58px;
+    overflow: hidden;
+  }
+  .cell .emoji { font-size: 19px; line-height: 1.1; }
+  .cell .name { font-size: 10.5px; font-weight: 700; margin-top: 2px; color: #e2e8f0; text-align: center; line-height: 1.15; }
+  .cell .rbadge {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    font-size: 8px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.7);
+  }
+  .cell .rbadge.R { color: var(--r-col); }
+  .cell .rbadge.SR { color: var(--sr-col); }
+  .cell .rbadge.SSR { color: var(--ssr-col); }
+  .cell .rbadge.LR { color: var(--lr-col); }
+
+  .cell .prog {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 4px;
+    width: 0%;
+    background: #34d399;
+    transition: width 0.08s linear;
+  }
+
+  .cell.found {
+    background: rgba(16, 185, 129, 0.30);
+    border-color: #34d399;
+  }
+  .cell.found::after {
+    content: "GET";
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 8.5px;
+    font-weight: 900;
+    color: #6ee7b7;
+    background: rgba(6, 78, 59, 0.88);
+    padding: 1px 3px;
+    border-radius: 4px;
+  }
+  .cell.bingo-line {
+    background: rgba(251, 191, 36, 0.34);
+    border-color: #fbbf24;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.45) inset;
+  }
+
+  .action-bar { display: flex; gap: 6px; }
+
+  .mini-btn {
+    flex: 1;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--glass);
+    color: #f8fafc;
+    border-radius: 12px;
+    padding: 9px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .mini-btn.active {
+    border-color: rgba(56, 189, 248, 0.72);
+    background: rgba(56, 189, 248, 0.22);
+    color: #e0f2fe;
+  }
+
+  /* Clear modal */
+  #winModal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(5, 8, 16, 0.68);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 35;
+  }
+  #winModal.open { display: flex; }
+
+  .win-card {
+    width: 100%;
+    max-width: 310px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #fbbf24;
+    border-radius: 22px;
+    padding: 24px 20px;
+    text-align: center;
+  }
+  .win-card h2 { margin: 0 0 6px; font-size: 32px; color: #fde68a; }
+  .win-card .time { font-size: 14.5px; font-weight: 700; color: #e2e8f0; margin-bottom: 16px; line-height: 1.5; }
+
+  #errorBanner {
+    position: fixed;
+    top: calc(54px + var(--safe-top));
+    left: 14px;
+    right: 14px;
+    display: none;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(127, 29, 29, 0.92);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    color: #fee2e2;
+    font-size: 12px;
+    z-index: 40;
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <video id="videoEl" playsinline muted autoplay></video>
+  <canvas id="fxCanvas"></canvas>
+</div>
+
+<div id="startScreen">
+  <div class="badge">v2 · 全80種 高精度AI検知</div>
+  <h1>リアル探し物ビンゴ</h1>
+  <p class="sub">
+    AIボックス検知で全80種類の物体を判別！おうち/おそと・レアリティ（R/SR/SSR/LR）・カスタムお題対応！
+  </p>
+
+  <div class="rarity-legend">
+    <span class="r-pill r-R">R · 100pt</span>
+    <span class="r-pill r-SR">SR · 300pt</span>
+    <span class="r-pill r-SSR">SSR · 700pt</span>
+    <span class="r-pill r-LR">LR · 1500pt</span>
+  </div>
+
+  <div class="seg-row">
+    <button id="envMixBtn" class="seg-btn active">🌐 ミックス</button>
+    <button id="envHomeBtn" class="seg-btn">🏠 部屋の中</button>
+    <button id="envOutBtn" class="seg-btn">🚶 外</button>
+  </div>
+
+  <div class="seg-row">
+    <button id="modeRandBtn" class="seg-btn active">🎲 ランダムお題</button>
+    <button id="modeCustomBtn" class="seg-btn">✏️ カスタムお題</button>
+  </div>
+
+  <div id="customPreviewNote"></div>
+
+  <div class="btn-stack">
+    <button id="openPickerBtn" class="btn btn-custom" style="display:none;">お題を9個えらぶ（0/9）</button>
+    <button id="startCamBtn" class="btn btn-primary">背面カメラでスタート</button>
+    <button id="startDemoBtn" class="btn btn-ghost">デモモードで試す（タップでGET）</button>
+  </div>
+
+  <p class="note">
+    映像は端末内だけで解析され外部送信されません。<br>
+    ※AI（COCO-SSD）標準の全80種のみ対応。精度重視のmobilenet_v2モデルを優先読込します。
+  </p>
+</div>
+
+<!-- Custom 9-item picker modal -->
+<div id="pickerModal">
+  <div class="picker-head">
+    <h2>カスタムお題を選択</h2>
+    <span id="pickerCount" class="picker-count">0 / 9</span>
+  </div>
+  <div class="filter-bar" id="pickerEnvFilter">
+    <button class="f-chip active" data-env="all">すべて(80)</button>
+    <button class="f-chip" data-env="home">🏠 部屋の中</button>
+    <button class="f-chip" data-env="out">🚶 外</button>
+  </div>
+  <div class="filter-bar" id="pickerRarityFilter">
+    <button class="f-chip active" data-r="all">全レア</button>
+    <button class="f-chip" data-r="R">R</button>
+    <button class="f-chip" data-r="SR">SR</button>
+    <button class="f-chip" data-r="SSR">SSR</button>
+    <button class="f-chip" data-r="LR">LR</button>
+  </div>
+  <div id="pickerGrid"></div>
+  <div class="picker-foot">
+    <button id="pickerFillBtn" class="btn btn-ghost" style="flex:1;padding:11px 8px;">残りランダム補充</button>
+    <button id="pickerDoneBtn" class="btn btn-primary" style="flex:1;padding:11px 8px;">決定して閉じる</button>
+  </div>
+</div>
+
+<div id="hudTop">
+  <div class="pill">
+    <span id="aiDot" class="dot"></span>
+    <span id="aiStatus">AI読込中…</span>
+  </div>
+  <div class="pill" id="statsPill">00:00 · 0/9 · 0pt</div>
+</div>
+
+<div id="toastBanner">GET!</div>
+<div id="errorBanner"></div>
+
+<div id="bingoDock">
+  <div id="boardWrap">
+    <div id="boardGrid"></div>
+  </div>
+  <div class="action-bar">
+    <button id="boxTogBtn" class="mini-btn active">全ボックス</button>
+    <button id="shuffleBtn" class="mini-btn">引き直し</button>
+    <button id="soundBtn" class="mini-btn active">音 ON</button>
+    <button id="toggleBoardBtn" class="mini-btn">隠す</button>
+    <button id="backBtn" class="mini-btn">戻る</button>
+  </div>
+</div>
+
+<div id="winModal">
+  <div class="win-card">
+    <h2>🎉 BINGO!</h2>
+    <div class="time" id="winStats">タイム 00:00 · 0pt</div>
+    <div class="btn-stack" style="max-width:none;">
+      <button id="keepPlayingBtn" class="btn btn-ghost">全部埋めまで続ける</button>
+      <button id="replayBtn" class="btn btn-primary">もう一回あそぶ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ALL 80 real COCO-SSD classes mapped accurately with Japanese name, emoji, environment, and rarity!
+  const CATALOG = [
+    // R (Common / easy)
+    { cls: 'person', label: '人', emoji: '🚶', env: 'both', r: 'R' },
+    { cls: 'cup', label: 'コップ', emoji: '☕', env: 'home', r: 'R' },
+    { cls: 'bottle', label: 'ボトル', emoji: '🧴', env: 'both', r: 'R' },
+    { cls: 'book', label: '本', emoji: '📕', env: 'home', r: 'R' },
+    { cls: 'chair', label: 'イス', emoji: '🪑', env: 'home', r: 'R' },
+    { cls: 'cell phone', label: 'スマホ', emoji: '📱', env: 'both', r: 'R' },
+    { cls: 'remote', label: 'リモコン', emoji: '📺', env: 'home', r: 'R' },
+    { cls: 'laptop', label: 'ノートPC', emoji: '💻', env: 'home', r: 'R' },
+    { cls: 'keyboard', label: 'キーボード', emoji: '⌨️', env: 'home', r: 'R' },
+    { cls: 'mouse', label: 'マウス', emoji: '🖱️', env: 'home', r: 'R' },
+    { cls: 'tv', label: 'モニター・TV', emoji: '🖥️', env: 'home', r: 'R' },
+    { cls: 'couch', label: 'ソファ', emoji: '🛋️', env: 'home', r: 'R' },
+    { cls: 'bed', label: 'ベッド', emoji: '🛏️', env: 'home', r: 'R' },
+    { cls: 'dining table', label: 'テーブル', emoji: '🍽️', env: 'home', r: 'R' },
+    { cls: 'car', label: '車', emoji: '🚗', env: 'out', r: 'R' },
+    { cls: 'bowl', label: 'ボウル・皿', emoji: '🥣', env: 'home', r: 'R' },
+    { cls: 'spoon', label: 'スプーン', emoji: '🥄', env: 'home', r: 'R' },
+    { cls: 'fork', label: 'フォーク', emoji: '🍴', env: 'home', r: 'R' },
+    { cls: 'backpack', label: 'リュック', emoji: '🎒', env: 'both', r: 'R' },
+    { cls: 'handbag', label: 'バッグ', emoji: '👜', env: 'both', r: 'R' },
+
+    // SR (Rare / moderate)
+    { cls: 'clock', label: '時計', emoji: '🕰️', env: 'home', r: 'SR' },
+    { cls: 'potted plant', label: '観葉植物', emoji: '🪴', env: 'both', r: 'SR' },
+    { cls: 'umbrella', label: '傘', emoji: '☂️', env: 'both', r: 'SR' },
+    { cls: 'bicycle', label: '自転車', emoji: '🚲', env: 'out', r: 'SR' },
+    { cls: 'motorcycle', label: 'バイク', emoji: '🏍️', env: 'out', r: 'SR' },
+    { cls: 'traffic light', label: '信号機', emoji: '🚦', env: 'out', r: 'SR' },
+    { cls: 'stop sign', label: '止まれ標識', emoji: '🛑', env: 'out', r: 'SR' },
+    { cls: 'bench', label: 'ベンチ', emoji: '🪑', env: 'out', r: 'SR' },
+    { cls: 'scissors', label: 'ハサミ', emoji: '✂️', env: 'home', r: 'SR' },
+    { cls: 'toothbrush', label: '歯ブラシ', emoji: '🪥', env: 'home', r: 'SR' },
+    { cls: 'knife', label: 'ナイフ・包丁', emoji: '🔪', env: 'home', r: 'SR' },
+    { cls: 'toilet', label: 'トイレ', emoji: '🚽', env: 'home', r: 'SR' },
+    { cls: 'sink', label: '洗面台・流し', emoji: '🚰', env: 'home', r: 'SR' },
+    { cls: 'banana', label: 'バナナ', emoji: '🍌', env: 'home', r: 'SR' },
+    { cls: 'apple', label: 'りんご', emoji: '🍎', env: 'home', r: 'SR' },
+    { cls: 'orange', label: 'オレンジ', emoji: '🍊', env: 'home', r: 'SR' },
+    { cls: 'cake', label: 'ケーキ', emoji: '🍰', env: 'home', r: 'SR' },
+    { cls: 'teddy bear', label: 'ぬいぐるみ', emoji: '🧸', env: 'home', r: 'SR' },
+    { cls: 'suitcase', label: 'スーツケース', emoji: '🧳', env: 'both', r: 'SR' },
+    { cls: 'tie', label: 'ネクタイ', emoji: '👔', env: 'home', r: 'SR' },
+    { cls: 'vase', label: '花瓶', emoji: '🏺', env: 'home', r: 'SR' },
+    { cls: 'wine glass', label: 'ワイングラス', emoji: '🍷', env: 'home', r: 'SR' },
+
+    // SSR (Super Rare / harder to spot)
+    { cls: 'dog', label: '犬', emoji: '🐶', env: 'both', r: 'SSR' },
+    { cls: 'cat', label: '猫', emoji: '🐱', env: 'both', r: 'SSR' },
+    { cls: 'bird', label: '鳥', emoji: '🐦', env: 'out', r: 'SSR' },
+    { cls: 'bus', label: 'バス', emoji: '🚌', env: 'out', r: 'SSR' },
+    { cls: 'truck', label: 'トラック', emoji: '🚚', env: 'out', r: 'SSR' },
+    { cls: 'fire hydrant', label: '消火栓', emoji: '🚒', env: 'out', r: 'SSR' },
+    { cls: 'microwave', label: '電子レンジ', emoji: '📻', env: 'home', r: 'SSR' },
+    { cls: 'oven', label: 'オーブン', emoji: '🔥', env: 'home', r: 'SSR' },
+    { cls: 'toaster', label: 'トースター', emoji: '🍞', env: 'home', r: 'SSR' },
+    { cls: 'refrigerator', label: '冷蔵庫', emoji: '🧊', env: 'home', r: 'SSR' },
+    { cls: 'hair drier', label: 'ドライヤー', emoji: '💨', env: 'home', r: 'SSR' },
+    { cls: 'sandwich', label: 'サンドイッチ', emoji: '🥪', env: 'home', r: 'SSR' },
+    { cls: 'hot dog', label: 'ホットドッグ', emoji: '🌭', env: 'home', r: 'SSR' },
+    { cls: 'pizza', label: 'ピザ', emoji: '🍕', env: 'home', r: 'SSR' },
+    { cls: 'donut', label: 'ドーナツ', emoji: '🍩', env: 'home', r: 'SSR' },
+    { cls: 'broccoli', label: 'ブロッコリー', emoji: '🥦', env: 'home', r: 'SSR' },
+    { cls: 'carrot', label: 'にんじん', emoji: '🥕', env: 'home', r: 'SSR' },
+    { cls: 'sports ball', label: 'ボール', emoji: '⚽', env: 'both', r: 'SSR' },
+    { cls: 'tennis racket', label: 'ラケット', emoji: '🎾', env: 'both', r: 'SSR' },
+    { cls: 'skateboard', label: 'スケボー', emoji: '🛹', env: 'out', r: 'SSR' },
+
+    // LR (Legend Rare / super rare!)
+    { cls: 'train', label: '電車', emoji: '🚃', env: 'out', r: 'LR' },
+    { cls: 'airplane', label: '飛行機', emoji: '✈️', env: 'out', r: 'LR' },
+    { cls: 'boat', label: '船', emoji: '⛵', env: 'out', r: 'LR' },
+    { cls: 'parking meter', label: '駐車メーター', emoji: '🅿️', env: 'out', r: 'LR' },
+    { cls: 'horse', label: '馬', emoji: '🐴', env: 'out', r: 'LR' },
+    { cls: 'sheep', label: '羊', emoji: '🐑', env: 'out', r: 'LR' },
+    { cls: 'cow', label: '牛', emoji: '🐮', env: 'out', r: 'LR' },
+    { cls: 'elephant', label: '象', emoji: '🐘', env: 'out', r: 'LR' },
+    { cls: 'bear', label: '熊', emoji: '🐻', env: 'out', r: 'LR' },
+    { cls: 'zebra', label: 'シマウマ', emoji: '🦓', env: 'out', r: 'LR' },
+    { cls: 'giraffe', label: 'キリン', emoji: '🦒', env: 'out', r: 'LR' },
+    { cls: 'frisbee', label: 'フリスビー', emoji: '🥏', env: 'out', r: 'LR' },
+    { cls: 'skis', label: 'スキー板', emoji: '🎿', env: 'out', r: 'LR' },
+    { cls: 'snowboard', label: 'スノボ', emoji: '🏂', env: 'out', r: 'LR' },
+    { cls: 'kite', label: '凧（たこ）', emoji: '🪁', env: 'out', r: 'LR' },
+    { cls: 'baseball bat', label: '野球バット', emoji: '⚾', env: 'both', r: 'LR' },
+    { cls: 'baseball glove', label: 'グローブ', emoji: '🧤', env: 'both', r: 'LR' },
+    { cls: 'surfboard', label: 'サーフボード', emoji: '🏄', env: 'out', r: 'LR' },
+  ];
+
+  const BY_CLS = Object.fromEntries(CATALOG.map((it) => [it.cls, it]));
+  const RARITY_COL = { R: '#38bdf8', SR: '#c084fc', SSR: '#fbbf24', LR: '#ff3b81' };
+  const RARITY_PTS = { R: 100, SR: 300, SSR: 700, LR: 1500 };
+
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6],
+  ];
+
+  const videoEl = document.getElementById('videoEl');
+  const canvas = document.getElementById('fxCanvas');
+  const ctx = canvas.getContext('2d');
+  const startScreen = document.getElementById('startScreen');
+  const envMixBtn = document.getElementById('envMixBtn');
+  const envHomeBtn = document.getElementById('envHomeBtn');
+  const envOutBtn = document.getElementById('envOutBtn');
+  const modeRandBtn = document.getElementById('modeRandBtn');
+  const modeCustomBtn = document.getElementById('modeCustomBtn');
+  const customPreviewNote = document.getElementById('customPreviewNote');
+  const openPickerBtn = document.getElementById('openPickerBtn');
+  const startCamBtn = document.getElementById('startCamBtn');
+  const startDemoBtn = document.getElementById('startDemoBtn');
+
+  const pickerModal = document.getElementById('pickerModal');
+  const pickerCount = document.getElementById('pickerCount');
+  const pickerGrid = document.getElementById('pickerGrid');
+  const pickerFillBtn = document.getElementById('pickerFillBtn');
+  const pickerDoneBtn = document.getElementById('pickerDoneBtn');
+
+  const hudTop = document.getElementById('hudTop');
+  const aiDot = document.getElementById('aiDot');
+  const aiStatus = document.getElementById('aiStatus');
+  const statsPill = document.getElementById('statsPill');
+  const toastBanner = document.getElementById('toastBanner');
+  const errorBanner = document.getElementById('errorBanner');
+  const bingoDock = document.getElementById('bingoDock');
+  const boardWrap = document.getElementById('boardWrap');
+  const boardGrid = document.getElementById('boardGrid');
+  const boxTogBtn = document.getElementById('boxTogBtn');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const toggleBoardBtn = document.getElementById('toggleBoardBtn');
+  const backBtn = document.getElementById('backBtn');
+  const winModal = document.getElementById('winModal');
+  const winStats = document.getElementById('winStats');
+  const keepPlayingBtn = document.getElementById('keepPlayingBtn');
+  const replayBtn = document.getElementById('replayBtn');
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Settings state
+  let envMode = 'all'; // 'all' | 'home' | 'out'
+  let boardMode = 'random'; // 'random' | 'custom'
+  let customSelected = []; // array of cls strings (max 9)
+  let pickerEnv = 'all';
+  let pickerR = 'all';
+
+  // Game state
+  let mode = null; // 'camera' | 'demo'
+  let stream = null;
+  let running = false;
+  let rafId = null;
+  let cocoModel = null;
+  let aiReady = false;
+  let aiLoading = false;
+  let aiBusy = false;
+  let lastAi = 0;
+  let latestPreds = [];
+  let board = [];
+  let score = 0;
+  let completedLines = 0;
+  let hadReach = false;
+  let shownFirstBingo = false;
+  let startTime = 0;
+  let boardVisible = true;
+  let showAllBoxes = true;
+  let soundOn = true;
+  let audioCtx = null;
+  let toastTimer = null;
+  const confetti = [];
+
+  function ensureAudio() {
+    if (!soundOn) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function playTone(freq, dur, delay = 0, type = 'triangle', gain = 0.22) {
+    if (!soundOn || !audioCtx) return;
+    const t = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  function playGetSfx(r) {
+    ensureAudio();
+    if (r === 'LR') {
+      [523, 659, 784, 1046, 1318].forEach((f, i) => playTone(f, 0.28, i * 0.06, 'triangle', 0.25));
+    } else if (r === 'SSR') {
+      [587, 880, 1174].forEach((f, i) => playTone(f, 0.22, i * 0.07, 'triangle', 0.24));
+    } else {
+      playTone(587.3, 0.14, 0, 'triangle', 0.22);
+      playTone(880.0, 0.22, 0.08, 'triangle', 0.22);
+    }
+  }
+
+  function playBingoSfx() {
+    ensureAudio();
+    [523.2, 659.2, 784.0, 1046.5].forEach((f, i) => playTone(f, 0.36, i * 0.09, 'triangle', 0.26));
+  }
+
+  function showToast(text, gold = false) {
+    toastBanner.textContent = text;
+    toastBanner.classList.toggle('gold', gold);
+    toastBanner.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastBanner.classList.remove('show'), 1450);
+  }
+
+  function spawnConfetti(count = 70) {
+    const colors = ['#34d399', '#fbbf24', '#38bdf8', '#ff3b81', '#c084fc', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      confetti.push({
+        x: viewW * 0.5 + (Math.random() - 0.5) * viewW * 0.45,
+        y: viewH * 0.30,
+        vx: (Math.random() - 0.5) * 440,
+        vy: -160 - Math.random() * 280,
+        size: 5 + Math.random() * 6,
+        color: colors[i % colors.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        life: 0,
+        maxLife: 1.8 + Math.random() * 1.1,
+      });
+    }
+  }
+
+  function setStatus(text, state) {
+    aiStatus.textContent = text;
+    aiDot.classList.remove('ready', 'error');
+    if (state === 'ready') aiDot.classList.add('ready');
+    if (state === 'error') aiDot.classList.add('error');
+  }
+
+  function getPoolByEnv(env) {
+    if (env === 'home') return CATALOG.filter((it) => it.env === 'home' || it.env === 'both');
+    if (env === 'out') return CATALOG.filter((it) => it.env === 'out' || it.env === 'both');
+    return CATALOG.slice();
+  }
+
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildBalancedRandom9() {
+    const pool = getPoolByEnv(envMode);
+    const byR = {
+      R: shuffleArr(pool.filter((x) => x.r === 'R')),
+      SR: shuffleArr(pool.filter((x) => x.r === 'SR')),
+      SSR: shuffleArr(pool.filter((x) => x.r === 'SSR')),
+      LR: shuffleArr(pool.filter((x) => x.r === 'LR')),
+    };
+    const picked = [];
+    // Nice fun mix: 4 R, 3 SR, 1 SSR, 1 LR (fill remainder if a pool is smaller)
+    picked.push(...byR.R.slice(0, 4));
+    picked.push(...byR.SR.slice(0, 3));
+    picked.push(...byR.SSR.slice(0, 1));
+    picked.push(...byR.LR.slice(0, 1));
+    const used = new Set(picked.map((x) => x.cls));
+    const rest = shuffleArr(pool.filter((x) => !used.has(x.cls)));
+    while (picked.length < 9 && rest.length > 0) picked.push(rest.pop());
+    return shuffleArr(picked).slice(0, 9);
+  }
+
+  function pickBoard() {
+    let chosen = [];
+    if (boardMode === 'custom' && customSelected.length === 9) {
+      chosen = customSelected.map((cls) => BY_CLS[cls]).filter(Boolean);
+    } else if (boardMode === 'custom' && customSelected.length > 0) {
+      chosen = customSelected.map((cls) => BY_CLS[cls]).filter(Boolean);
+      const used = new Set(chosen.map((x) => x.cls));
+      const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.cls)));
+      while (chosen.length < 9 && fill.length > 0) chosen.push(fill.pop());
+    } else {
+      chosen = buildBalancedRandom9();
+    }
+    board = chosen.map((item) => ({ ...item, found: false, prog: 0, inLine: false }));
+    score = 0;
+    completedLines = 0;
+    hadReach = false;
+    shownFirstBingo = false;
+    startTime = performance.now();
+    renderBoard();
+  }
+
+  function renderBoard() {
+    boardGrid.innerHTML = '';
+    board.forEach((cell, idx) => {
+      const el = document.createElement('div');
+      el.className = 'cell' + (cell.found ? ' found' : '') + (cell.inLine ? ' bingo-line' : '');
+      el.innerHTML = `
+        <span class="rbadge ${cell.r}">${cell.r}</span>
+        <div class="emoji">${cell.emoji}</div>
+        <div class="name">${cell.label}</div>
+        <div class="prog" style="width:${Math.round(cell.prog * 100)}%;background:${RARITY_COL[cell.r]}"></div>
+      `;
+      if (mode === 'demo' && !cell.found) {
+        el.style.cursor = 'pointer';
+        el.addEventListener('click', () => markFound(idx));
+      }
+      boardGrid.appendChild(el);
+    });
+  }
+
+  function formatElapsed() {
+    const sec = Math.max(0, Math.floor((performance.now() - startTime) / 1000));
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  }
+
+  function markFound(idx) {
+    const c = board[idx];
+    if (!c || c.found) return;
+    c.found = true;
+    c.prog = 1;
+    const pts = RARITY_PTS[c.r] || 100;
+    score += pts;
+    playGetSfx(c.r);
+    showToast(`${c.emoji} [${c.r}] ${c.label} +${pts}pt`, c.r === 'SSR' || c.r === 'LR');
+    if (c.r === 'LR' || c.r === 'SSR') spawnConfetti(30);
+
+    let lineCount = 0;
+    let hasReach = false;
+    board.forEach((b) => { b.inLine = false; });
+    for (const line of LINES) {
+      const cnt = line.reduce((acc, i) => acc + (board[i].found ? 1 : 0), 0);
+      if (cnt === 3) { lineCount++; line.forEach((i) => { board[i].inLine = true; }); }
+      else if (cnt === 2) hasReach = true;
+    }
+
+    if (lineCount > completedLines) {
+      completedLines = lineCount;
+      playBingoSfx();
+      spawnConfetti(90);
+      showToast(`🎉 BINGO! (${lineCount}ライン)`, true);
+      if (!shownFirstBingo) {
+        shownFirstBingo = true;
+        winStats.innerHTML = `タイム ${formatElapsed()} · ${lineCount}ライン<br>スコア <strong>${score.toLocaleString()} pt</strong>`;
+        setTimeout(() => winModal.classList.add('open'), 450);
+      }
+    } else if (hasReach && !hadReach && lineCount === 0) {
+      hadReach = true;
+      showToast('⚡ リーチ！あと1つ！', true);
+    }
+
+    if (board.every((b) => b.found)) {
+      winStats.innerHTML = `パーフェクト！ ${formatElapsed()}<br>スコア <strong>${score.toLocaleString()} pt</strong>`;
+      setTimeout(() => winModal.classList.add('open'), 450);
+    }
+    renderBoard();
+  }
+
+  // Higher-accuracy model first, fallback to lite
+  async function loadAi() {
+    if (aiReady || aiLoading) return;
+    aiLoading = true;
+    setStatus('高精度AI読込中…', 'loading');
+    let waited = 0;
+    while (typeof window.cocoSsd === 'undefined' && waited < 7000) {
+      await new Promise((r) => setTimeout(r, 200));
+      waited += 200;
+    }
+    if (typeof window.cocoSsd === 'undefined') {
+      aiLoading = false;
+      setStatus('AI読込不可', 'error');
+      return;
+    }
+    try {
+      cocoModel = await window.cocoSsd.load({ base: 'mobilenet_v2' });
+      aiReady = true;
+      aiLoading = false;
+      setStatus('高精度AI稼働中(80種)', 'ready');
+    } catch (e) {
+      try {
+        cocoModel = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+        aiReady = true;
+        aiLoading = false;
+        setStatus('軽量AI稼働中(80種)', 'ready');
+      } catch (err2) {
+        aiLoading = false;
+        setStatus('AI読込失敗', 'error');
+      }
+    }
+  }
+
+  function getCoverTransform(sw, sh) {
+    const scale = Math.max(viewW / sw, viewH / sh);
+    const drawW = sw * scale;
+    const drawH = sh * scale;
+    return { scale, drawW, drawH, offX: (viewW - drawW) / 2, offY: (viewH - drawH) / 2 };
+  }
+
+  async function runDetect(now) {
+    if (!aiReady || aiBusy || !cocoModel || mode !== 'camera' || videoEl.readyState < 2) return;
+    if (now - lastAi < 170) return;
+    aiBusy = true;
+    lastAi = now;
+    try {
+      latestPreds = await cocoModel.detect(videoEl, 15, 0.34);
+    } catch (e) {
+      latestPreds = [];
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  function drawBox(x, y, w, h, item, conf, isTarget, prog) {
+    const col = isTarget ? '#34d399' : RARITY_COL[item.r];
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isTarget ? 3.5 : 2;
+    ctx.globalAlpha = isTarget ? 1 : 0.78;
+    if (isTarget) { ctx.shadowColor = col; ctx.shadowBlur = 12; }
+    ctx.strokeRect(x, y, w, h);
+
+    // Subtle tint fill
+    ctx.fillStyle = col;
+    ctx.globalAlpha = isTarget ? 0.12 : 0.05;
+    ctx.fillRect(x, y, w, h);
+
+    // Label pill
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    const txt = isTarget
+      ? `${item.emoji} [${item.r}] ${item.label} ${Math.round(prog * 100)}%`
+      : `${item.emoji} [${item.r}] ${item.label} ${Math.round(conf * 100)}%`;
+    ctx.font = '700 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+    const tw = ctx.measureText(txt).width;
+    const tagW = tw + 12;
+    const tagH = 21;
+    const tx = Math.max(4, Math.min(viewW - tagW - 4, x));
+    const ty = y > tagH + 4 ? y - tagH - 2 : y + 4;
+
+    ctx.fillStyle = 'rgba(8, 13, 24, 0.88)';
+    ctx.fillRect(tx, ty, tagW, tagH);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(tx, ty, tagW, tagH);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, tx + 6, ty + tagH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  let lastFrame = performance.now();
+  function loop(now) {
+    if (!running) return;
+    rafId = requestAnimationFrame(loop);
+
+    const dt = Math.min(0.08, (now - lastFrame) / 1000);
+    lastFrame = now;
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    if (mode === 'demo') {
+      const bg = ctx.createRadialGradient(viewW / 2, viewH / 3, 20, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.75);
+      bg.addColorStop(0, '#1e293b');
+      bg.addColorStop(1, '#080d18');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+
+    const foundCnt = board.filter((b) => b.found).length;
+    statsPill.textContent = `${formatElapsed()} · ${foundCnt}/9 · ${score}pt`;
+
+    if (mode === 'camera') {
+      runDetect(now);
+      const tr = getCoverTransform(videoEl.videoWidth || viewW, videoEl.videoHeight || viewH);
+      const seenClasses = new Set();
+
+      for (const p of latestPreds) {
+        const item = BY_CLS[p.class];
+        if (!item) continue;
+        const [bx, by, bw, bh] = p.bbox;
+        const x = tr.offX + bx * tr.scale;
+        const y = tr.offY + by * tr.scale;
+        const w = bw * tr.scale;
+        const h = bh * tr.scale;
+
+        const targetIdx = board.findIndex((c) => !c.found && c.cls === p.class);
+        if (targetIdx >= 0) {
+          seenClasses.add(p.class);
+          drawBox(x, y, w, h, item, p.score, true, board[targetIdx].prog);
+        } else if (showAllBoxes) {
+          drawBox(x, y, w, h, item, p.score, false, 0);
+        }
+      }
+
+      // Advance lock-on progress (~0.6s hold)
+      let dirty = false;
+      board.forEach((cell, i) => {
+        if (cell.found) return;
+        const prev = cell.prog;
+        if (seenClasses.has(cell.cls)) {
+          cell.prog = Math.min(1, cell.prog + dt * 1.65);
+          if (cell.prog >= 1) { markFound(i); return; }
+        } else {
+          cell.prog = Math.max(0, cell.prog - dt * 1.1);
+        }
+        if (Math.abs(cell.prog - prev) > 0.04) dirty = true;
+      });
+      if (dirty) {
+        const progs = boardGrid.querySelectorAll('.prog');
+        board.forEach((c, i) => {
+          if (progs[i]) progs[i].style.width = `${Math.round(c.prog * 100)}%`;
+        });
+      }
+    }
+
+    // Confetti
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const f = confetti[i];
+      f.life += dt;
+      if (f.life >= f.maxLife) { confetti.splice(i, 1); continue; }
+      f.vy += 420 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.rot += f.vrot * dt;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.fillStyle = f.color;
+      ctx.globalAlpha = Math.max(0, 1 - f.life / f.maxLife);
+      ctx.fillRect(-f.size / 2, -f.size / 3, f.size, f.size * 0.65);
+      ctx.restore();
+    }
+  }
+
+  // Custom Picker Rendering
+  function updateCustomUi() {
+    openPickerBtn.style.display = boardMode === 'custom' ? 'block' : 'none';
+    openPickerBtn.textContent = `お題を9個えらぶ（${customSelected.length}/9）`;
+    pickerCount.textContent = `${customSelected.length} / 9`;
+    if (boardMode === 'custom') {
+      customPreviewNote.textContent = customSelected.length < 9
+        ? '不足分はスタート時にランダムで補充されます'
+        : 'カスタム9個セット完了！';
+    } else {
+      customPreviewNote.textContent = '';
+    }
+  }
+
+  function renderPicker() {
+    let items = getPoolByEnv(pickerEnv);
+    if (pickerR !== 'all') items = items.filter((it) => it.r === pickerR);
+    pickerGrid.innerHTML = '';
+    for (const it of items) {
+      const sel = customSelected.includes(it.cls);
+      const card = document.createElement('div');
+      card.className = 'p-card' + (sel ? ' selected' : '');
+      card.innerHTML = `<span class="rtag ${it.r}">${it.r}</span><div class="emoji">${it.emoji}</div><div class="label">${it.label}</div>`;
+      card.addEventListener('click', () => {
+        const idx = customSelected.indexOf(it.cls);
+        if (idx >= 0) {
+          customSelected.splice(idx, 1);
+        } else if (customSelected.length < 9) {
+          customSelected.push(it.cls);
+        } else {
+          showToast('9個まで選べます', true);
+          return;
+        }
+        updateCustomUi();
+        renderPicker();
+      });
+      pickerGrid.appendChild(card);
+    }
+  }
+
+  // Start / Stop
+  async function startCamera() {
+    ensureAudio();
+    errorBanner.style.display = 'none';
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      videoEl.srcObject = stream;
+      videoEl.style.display = 'block';
+      await videoEl.play();
+      mode = 'camera';
+      enterActive();
+      loadAi();
+    } catch (e) {
+      errorBanner.textContent = '背面カメラを起動できませんでした。Safariのカメラ許可を確認するか、「デモモード」を使ってください。';
+      errorBanner.style.display = 'block';
+    }
+  }
+
+  function startDemo() {
+    ensureAudio();
+    errorBanner.style.display = 'none';
+    videoEl.style.display = 'none';
+    mode = 'demo';
+    enterActive();
+    setStatus('デモモード（タップでGET）', 'ready');
+  }
+
+  function enterActive() {
+    running = true;
+    boardVisible = true;
+    boardWrap.style.display = 'block';
+    toggleBoardBtn.textContent = '隠す';
+    winModal.classList.remove('open');
+    startScreen.style.display = 'none';
+    hudTop.style.display = 'flex';
+    bingoDock.style.display = 'flex';
+    pickBoard();
+    lastFrame = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stopAll() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    videoEl.srcObject = null;
+    mode = null;
+    latestPreds = [];
+    hudTop.style.display = 'none';
+    bingoDock.style.display = 'none';
+    winModal.classList.remove('open');
+    startScreen.style.display = 'flex';
+    errorBanner.style.display = 'none';
+  }
+
+  // Wire buttons
+  function setEnv(e, btn) {
+    envMode = e;
+    [envMixBtn, envHomeBtn, envOutBtn].forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  envMixBtn.addEventListener('click', () => setEnv('all', envMixBtn));
+  envHomeBtn.addEventListener('click', () => setEnv('home', envHomeBtn));
+  envOutBtn.addEventListener('click', () => setEnv('out', envOutBtn));
+
+  modeRandBtn.addEventListener('click', () => {
+    boardMode = 'random';
+    modeRandBtn.classList.add('active');
+    modeCustomBtn.classList.remove('active');
+    updateCustomUi();
+  });
+  modeCustomBtn.addEventListener('click', () => {
+    boardMode = 'custom';
+    modeCustomBtn.classList.add('active');
+    modeRandBtn.classList.remove('active');
+    updateCustomUi();
+  });
+
+  openPickerBtn.addEventListener('click', () => {
+    renderPicker();
+    pickerModal.classList.add('open');
+  });
+  pickerDoneBtn.addEventListener('click', () => pickerModal.classList.remove('open'));
+  pickerFillBtn.addEventListener('click', () => {
+    const used = new Set(customSelected);
+    const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.cls)));
+    while (customSelected.length < 9 && fill.length > 0) customSelected.push(fill.pop().cls);
+    updateCustomUi();
+    renderPicker();
+  });
+
+  document.querySelectorAll('#pickerEnvFilter .f-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      pickerEnv = chip.dataset.env;
+      document.querySelectorAll('#pickerEnvFilter .f-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      renderPicker();
+    });
+  });
+  document.querySelectorAll('#pickerRarityFilter .f-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      pickerR = chip.dataset.r;
+      document.querySelectorAll('#pickerRarityFilter .f-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      renderPicker();
+    });
+  });
+
+  startCamBtn.addEventListener('click', startCamera);
+  startDemoBtn.addEventListener('click', startDemo);
+  shuffleBtn.addEventListener('click', pickBoard);
+  backBtn.addEventListener('click', stopAll);
+  keepPlayingBtn.addEventListener('click', () => winModal.classList.remove('open'));
+  replayBtn.addEventListener('click', () => { winModal.classList.remove('open'); pickBoard(); });
+
+  boxTogBtn.addEventListener('click', () => {
+    showAllBoxes = !showAllBoxes;
+    boxTogBtn.classList.toggle('active', showAllBoxes);
+    boxTogBtn.textContent = showAllBoxes ? '全ボックス' : '対象のみ';
+  });
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '音 ON' : '音 OFF';
+    soundBtn.classList.toggle('active', soundOn);
+    if (soundOn) ensureAudio();
+  });
+
+  toggleBoardBtn.addEventListener('click', () => {
+    boardVisible = !boardVisible;
+    boardWrap.style.display = boardVisible ? 'block' : 'none';
+    toggleBoardBtn.textContent = boardVisible ? '隠す' : '表示';
+  });
+})();
+</script>
+</body>
+</html>
