@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>リアル探し物ビンゴ AR v2</title>
+<title>リアル探し物ビンゴ AR v2.1</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <style>
@@ -43,21 +43,28 @@
 
   #stage {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
     background: #080d18;
   }
 
   #videoEl {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    position: fixed;
+    top: -2px;
+    left: -2px;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+    pointer-events: none;
   }
 
   #fxCanvas {
-    position: absolute;
-    inset: 0;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
     height: 100%;
     display: block;
@@ -319,11 +326,46 @@
     left: calc(10px + var(--safe-left));
     right: calc(10px + var(--safe-right));
     display: none;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 6px;
     z-index: 20;
     pointer-events: none;
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #seenBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 58px;
+    overflow: hidden;
+  }
+
+  .seen-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(8, 13, 24, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 11px;
+    font-weight: 700;
+    color: #f8fafc;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .seen-chip.target {
+    border-color: #34d399;
+    background: rgba(6, 78, 59, 0.86);
+    color: #ecfdf5;
   }
 
   .pill {
@@ -590,11 +632,14 @@
 </div>
 
 <div id="hudTop">
-  <div class="pill">
-    <span id="aiDot" class="dot"></span>
-    <span id="aiStatus">AI読込中…</span>
+  <div class="hud-row">
+    <div class="pill">
+      <span id="aiDot" class="dot"></span>
+      <span id="aiStatus">AI読込中…</span>
+    </div>
+    <div class="pill" id="statsPill">00:00 · 0/9 · 0pt</div>
   </div>
-  <div class="pill" id="statsPill">00:00 · 0/9 · 0pt</div>
+  <div id="seenBar"></div>
 </div>
 
 <div id="toastBanner">GET!</div>
@@ -750,6 +795,7 @@
   const pickerDoneBtn = document.getElementById('pickerDoneBtn');
 
   const hudTop = document.getElementById('hudTop');
+  const seenBar = document.getElementById('seenBar');
   const aiDot = document.getElementById('aiDot');
   const aiStatus = document.getElementById('aiStatus');
   const statsPill = document.getElementById('statsPill');
@@ -773,14 +819,18 @@
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   function resize() {
-    viewW = window.innerWidth;
-    viewH = window.innerHeight;
+    const rect = canvas.getBoundingClientRect();
+    viewW = Math.max(1, Math.round(rect.width || window.innerWidth));
+    viewH = Math.max(1, Math.round(rect.height || window.innerHeight));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resize);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
   resize();
 
   // Settings state
@@ -1056,7 +1106,7 @@
     aiBusy = true;
     lastAi = now;
     try {
-      latestPreds = await cocoModel.detect(videoEl, 15, 0.34);
+      latestPreds = await cocoModel.detect(videoEl, 20, 0.28);
     } catch (e) {
       latestPreds = [];
     } finally {
@@ -1125,8 +1175,17 @@
 
     if (mode === 'camera') {
       runDetect(now);
-      const tr = getCoverTransform(videoEl.videoWidth || viewW, videoEl.videoHeight || viewH);
+      const sw = videoEl.videoWidth || viewW;
+      const sh = videoEl.videoHeight || viewH;
+      const tr = getCoverTransform(sw, sh);
+
+      // Draw live camera frame directly onto Canvas -> fixes iOS Safari bottom-right shift AND guarantees exact box alignment!
+      if (videoEl.readyState >= 2) {
+        ctx.drawImage(videoEl, tr.offX, tr.offY, tr.drawW, tr.drawH);
+      }
+
       const seenClasses = new Set();
+      const seenLabels = new Map();
 
       for (const p of latestPreds) {
         const item = BY_CLS[p.class];
@@ -1138,12 +1197,31 @@
         const h = bh * tr.scale;
 
         const targetIdx = board.findIndex((c) => !c.found && c.cls === p.class);
-        if (targetIdx >= 0) {
+        const isTarget = targetIdx >= 0;
+        if (isTarget) {
           seenClasses.add(p.class);
           drawBox(x, y, w, h, item, p.score, true, board[targetIdx].prog);
         } else if (showAllBoxes) {
           drawBox(x, y, w, h, item, p.score, false, 0);
         }
+
+        const prevBest = seenLabels.get(p.class);
+        if (!prevBest || p.score > prevBest.score) {
+          seenLabels.set(p.class, { item, score: p.score, isTarget });
+        }
+      }
+
+      // Always show detected object names strip under the top HUD
+      if (seenLabels.size === 0) {
+        seenBar.innerHTML = '<span class="seen-chip">映っている物：探索中…</span>';
+      } else {
+        const chips = [];
+        const sorted = Array.from(seenLabels.values()).sort((a, b) => (b.isTarget ? 1 : 0) - (a.isTarget ? 1 : 0) || b.score - a.score);
+        for (const s of sorted.slice(0, 8)) {
+          const pct = Math.round(s.score * 100);
+          chips.push(`<span class="seen-chip${s.isTarget ? ' target' : ''}" style="border-color:${s.isTarget ? '#34d399' : RARITY_COL[s.item.r]}">${s.item.emoji} [${s.item.r}] ${s.item.label} ${pct}%</span>`);
+        }
+        seenBar.innerHTML = chips.join('');
       }
 
       // Advance lock-on progress (~0.6s hold)
