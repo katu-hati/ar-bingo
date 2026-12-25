@@ -3343,7 +3343,9 @@
     const now = Date.now();
     const intervalMs = getRankIntervalMs();
     const cache = readRankCache();
-    if (!force && !rankingDirty && cache && !cache.error && (now - cache.fetchedAt) < intervalMs) return cache;
+    const wantSource = isRankingConfigured() ? RANKING_CONFIG.provider : 'local';
+    // キャッシュが1時間以内でも、別構成（provider変更前のローカルキャッシュ等）のものは再取得する
+    if (!force && !rankingDirty && cache && !cache.error && cache.source === wantSource && (now - cache.fetchedAt) < intervalMs) return cache;
     if (rankFetching) return cache || { rows: buildLocalRows(), source: 'local', fetchedAt: now, error: null };
     rankFetching = true;
     let out;
@@ -3390,7 +3392,8 @@
         rankSourceNote.textContent = `⚠️ 全国ランキングに接続できません（${cache.error}）。いまは「この端末の記録」を表示しています。`;
       }
     } else {
-      rankSourceNote.textContent = `🌐 全国ランキング（${cache && cache.source === 'supabase' ? 'Supabase' : 'Firebase'}）を表示中。`;
+      const srcLabel = cache && cache.source === 'supabase' ? 'Supabase' : (cache && cache.source === 'firebase' ? 'Firebase' : 'この端末');
+      rankSourceNote.textContent = `🌐 全国ランキング（${srcLabel}）を表示中。`;
     }
     let list;
     if (!configured || (cache && cache.error && !hasRemoteRows)) {
