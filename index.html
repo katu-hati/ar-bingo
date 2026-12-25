@@ -1444,7 +1444,7 @@
   const LOCK_HOLD = 0.65;       // seconds to lock-on and GET
   const MN_INTERVAL = 330;      // ms between detail-AI jobs
   const MN_MIN = 0.30;          // min probability for detail labels
-  const REFINE_TTL = 2200;      // ms a box refinement stays valid
+  const REFINE_TTL = 3000;      // ms a box refinement stays valid
   const CROP_SIZE = 224;
 
   const videoEl = document.getElementById('videoEl');
@@ -1986,6 +1986,7 @@
     if (!centerHist.length) return null;
     const last = centerHist[centerHist.length - 1];
     if (!last.info) return null;
+    if (last.info.isEnglishOnly && !engOn) return null;
     if (now - last.t > 1400) return null;
     let cnt = 0;
     for (const h of centerHist) { if (h.info && h.info.id === last.info.id) cnt++; }
@@ -2371,6 +2372,8 @@
     if (!engOn) {
       // remove English-only custom selections
       customSelected = customSelected.filter((id) => id.indexOf('en:') !== 0);
+      centerHist = [];
+      refineByCls = new Map();
       // replace English-only targets on the live board with Japanese ones (silently)
       if (board.length) {
         let changed = false;
