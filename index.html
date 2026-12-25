@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>リアル探し物ビンゴ AR v3</title>
+<title>リアル探し物ビンゴ AR v4</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
@@ -647,6 +647,339 @@
     font-size: 12px;
     z-index: 40;
   }
+
+  /* ===== v4: visitor / game mode / single mode / clean UI / ranking ===== */
+  .visitor-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    margin-bottom: 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #bae6fd;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+  .visitor-pill.offline {
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.4);
+    background: rgba(148, 163, 184, 0.12);
+  }
+
+  .gm-row .seg-btn.active {
+    background: rgba(251, 191, 36, 0.2);
+    border-color: rgba(251, 191, 36, 0.8);
+    color: #fef3c7;
+  }
+
+  .btn-rank {
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    font-size: 13.5px;
+    padding: 11px 14px;
+  }
+  .my-total {
+    font-size: 11px;
+    color: #fde68a;
+    min-height: 14px;
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+
+  /* Single mode: big target card */
+  #singleCard {
+    position: fixed;
+    top: calc(76px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 24px));
+    display: none;
+    z-index: 21;
+    text-align: center;
+    padding: 10px 14px 10px;
+    border-radius: 20px;
+    background: rgba(9, 14, 24, 0.86);
+    border: 1.5px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  #singleCard.got {
+    border-color: #34d399;
+    box-shadow: 0 0 26px rgba(52, 211, 153, 0.55);
+  }
+  .sc-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 1px;
+  }
+  .sc-r {
+    font-size: 12px;
+    font-weight: 900;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .sc-r.R { color: var(--r-col); }
+  .sc-r.SR { color: var(--sr-col); }
+  .sc-r.SSR { color: var(--ssr-col); }
+  .sc-r.LR { color: var(--lr-col); box-shadow: 0 0 10px rgba(255, 59, 129, 0.4); }
+  .sc-r.EN { color: #cbd5e1; }
+  .sc-pts {
+    font-size: 13px;
+    font-weight: 900;
+    color: #34d399;
+  }
+  .sc-emoji { font-size: 36px; line-height: 1.1; margin: 1px 0; }
+  .sc-label {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+  .sc-prog {
+    height: 7px;
+    margin: 7px auto 5px;
+    width: 92%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+  }
+  .sc-prog-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: #34d399;
+    transition: width 0.08s linear;
+  }
+  .sc-sub {
+    font-size: 10.5px;
+    color: #cbd5e1;
+    line-height: 1.4;
+  }
+  .sc-total {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 10px;
+    color: #fde68a;
+    line-height: 1.4;
+  }
+
+  .skip-btn {
+    width: 100%;
+    padding: 11px 12px;
+    font-size: 13.5px;
+    border-radius: 13px;
+    background: rgba(56, 189, 248, 0.2);
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    color: #e0f2fe;
+    font-weight: 800;
+  }
+  .skip-btn.cooling, .skip-btn:disabled {
+    background: rgba(100, 116, 139, 0.25);
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #94a3b8;
+    cursor: default;
+  }
+
+  .clean-toggle {
+    position: fixed;
+    right: calc(6px + var(--safe-right));
+    top: 44%;
+    z-index: 22;
+    display: none;
+    padding: 7px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: var(--glass);
+    color: #f8fafc;
+    font-size: 10.5px;
+    font-weight: 800;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    writing-mode: vertical-rl;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+  }
+  .clean-restore {
+    position: fixed;
+    top: calc(10px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    z-index: 27;
+    display: none;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(8, 13, 24, 0.72);
+    color: #f8fafc;
+    font-size: 11.5px;
+    font-weight: 800;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .clean-badge {
+    position: fixed;
+    top: calc(12px + var(--safe-top));
+    left: 12px;
+    z-index: 26;
+    display: none;
+    align-items: center;
+    max-width: calc(100vw - 130px);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(8, 13, 24, 0.78);
+    border: 1px solid rgba(52, 211, 153, 0.65);
+    color: #ecfdf5;
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  body.clean-ui #hudTop,
+  body.clean-ui #bingoDock,
+  body.clean-ui #singleCard,
+  body.clean-ui #cleanToggleBtn,
+  body.clean-ui #toastBanner,
+  body.clean-ui #errorBanner {
+    display: none !important;
+  }
+  body.clean-ui #cleanRestoreBtn { display: inline-flex; }
+  body.clean-ui #cleanBadge { display: inline-flex; }
+
+  body.single-ui #seenBar { display: none; }
+  body.single-ui #toastBanner { top: calc(252px + var(--safe-top)); }
+
+  #bingoDock.single-mode .action-bar { grid-template-columns: repeat(4, 1fr); }
+
+  /* Ranking modal */
+  #rankModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 10, 18, 0.96);
+    z-index: 52;
+    display: none;
+    flex-direction: column;
+    padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+  }
+  #rankModal.open { display: flex; }
+  .rank-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .rank-head h2 { margin: 0; font-size: 19px; }
+  .rank-close {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    border-radius: 999px;
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rank-scope {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    border-radius: 10px;
+    padding: 7px 10px;
+    line-height: 1.45;
+    margin-bottom: 8px;
+  }
+  .rank-nick-row { display: flex; gap: 6px; margin-bottom: 4px; }
+  #nickInput {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(15, 23, 42, 0.78);
+    color: #f8fafc;
+    font-size: 16px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  #nickSaveBtn {
+    flex: 0 0 auto;
+    padding: 9px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(52, 211, 153, 0.6);
+    background: rgba(16, 185, 129, 0.25);
+    color: #ecfdf5;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rank-msg { min-height: 15px; font-size: 11px; color: #fca5a5; margin-bottom: 4px; }
+  .rank-msg.ok { color: #6ee7b7; }
+  .rank-source {
+    font-size: 10.5px;
+    color: #94a3b8;
+    line-height: 1.45;
+    margin-bottom: 8px;
+  }
+  .rank-source.warn { color: #fca5a5; }
+  .rank-list {
+    flex: 1;
+    min-height: 120px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(15, 23, 42, 0.6);
+    padding: 6px;
+  }
+  .rank-row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto auto;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 12.5px;
+  }
+  .rank-row:last-child { border-bottom: 0; }
+  .rank-row.me { background: rgba(251, 191, 36, 0.12); border-radius: 8px; }
+  .rank-row .rk { font-weight: 900; color: #fbbf24; text-align: center; }
+  .rank-row .rn { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank-row .rp { font-weight: 900; color: #34d399; white-space: nowrap; }
+  .rank-row .rd { font-size: 10.5px; color: #94a3b8; white-space: nowrap; }
+  .rank-empty { text-align: center; color: #94a3b8; font-size: 12px; padding: 20px 8px; }
+  .rank-mine {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    font-size: 11px;
+    color: #e0f2fe;
+    line-height: 1.5;
+  }
+  .rank-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: #94a3b8;
+  }
 </style>
 </head>
 <body>
@@ -657,7 +990,8 @@
 </div>
 
 <div id="startScreen">
-  <div class="badge">v3 · 基本80種 ＋ 詳細AI 1,000種</div>
+  <div class="badge">v4 · シングル探し・スッキリUI・ランキング</div>
+  <div id="visitorPill" class="visitor-pill">👥 累計訪問者数: <span id="visitorNum">集計中…</span></div>
   <h1>リアル探し物ビンゴ</h1>
   <p class="sub">
     2段AIで細かく判別！COCO-SSDの枠検知（📦）に加えて、MobileNetの詳細AI（🔍）がコップ→マグカップ、犬→ゴールデンレトリバー、車→スポーツカーまで見分けます。日本語お題は約590種！
@@ -670,13 +1004,19 @@
     <span class="r-pill r-LR">LR · 1500pt</span>
   </div>
 
+  <div class="seg-row gm-row">
+    <button id="gmBingoBtn" class="seg-btn active">🎯 ビンゴ（3×3）</button>
+    <button id="gmSingleBtn" class="seg-btn">🔍 シングル探し（1個ずつ）</button>
+  </div>
+  <div id="gmDesc" class="toggle-desc"></div>
+
   <div class="seg-row">
     <button id="envMixBtn" class="seg-btn active">🌐 ミックス</button>
     <button id="envHomeBtn" class="seg-btn">🏠 部屋の中</button>
     <button id="envOutBtn" class="seg-btn">🚶 外</button>
   </div>
 
-  <div class="seg-row">
+  <div class="seg-row" id="topicModeRow">
     <button id="modeRandBtn" class="seg-btn active">🎲 ランダムお題</button>
     <button id="modeCustomBtn" class="seg-btn">✏️ カスタムお題</button>
   </div>
@@ -693,11 +1033,14 @@
     <button id="openPickerBtn" class="btn btn-custom" style="display:none;">お題を9個えらぶ（0/9）</button>
     <button id="startCamBtn" class="btn btn-primary">背面カメラでスタート</button>
     <button id="startDemoBtn" class="btn btn-ghost">デモモードで試す（タップでGET）</button>
+    <button id="openRankBtn" class="btn btn-rank">🏆 ランキングを見る（シングル探し・カメラ限定）</button>
   </div>
+  <div id="startMyTotal" class="my-total"></div>
 
   <p class="note">
     映像は端末内だけで解析され外部送信されません。<br>
-    ※基本AI（COCO-SSD 80種）＋詳細AI（MobileNet v2・ImageNet 1,000種）。初回はモデルの読み込みに十数秒かかることがあります。
+    ※基本AI（COCO-SSD 80種）＋詳細AI（MobileNet v2・ImageNet 1,000種）。初回はモデルの読み込みに十数秒かかることがあります。<br>
+    ※🏆 ランキングは「シングル探し（カメラモード）」で獲得した累計ポイントが対象です（ビンゴ・デモは対象外）。
   </p>
 </div>
 
@@ -738,10 +1081,29 @@
   <div id="seenBar"></div>
 </div>
 
+<div id="singleCard">
+  <div class="sc-head">
+    <span id="scRarity" class="sc-r R">R</span>
+    <span id="scPts" class="sc-pts">+100pt</span>
+  </div>
+  <div id="scEmoji" class="sc-emoji">☕</div>
+  <div id="scLabel" class="sc-label">コップ</div>
+  <div class="sc-prog"><div id="scProgFill" class="sc-prog-fill"></div></div>
+  <div id="scSub" class="sc-sub"></div>
+  <div id="scTotal" class="sc-total"></div>
+</div>
+
+<button id="cleanToggleBtn" class="clean-toggle">👁️ スッキリ</button>
+<div id="cleanBadge" class="clean-badge"></div>
+<button id="cleanRestoreBtn" class="clean-restore">メニュー表示</button>
+
 <div id="toastBanner">GET!</div>
 <div id="errorBanner"></div>
 
 <div id="bingoDock">
+  <div id="singleCtrls" style="display:none;">
+    <button id="skipBtn" class="skip-btn">⏭ スキップ（お題をチェンジ）</button>
+  </div>
   <div id="boardWrap">
     <div id="boardGrid"></div>
   </div>
@@ -763,6 +1125,27 @@
       <button id="keepPlayingBtn" class="btn btn-ghost">全部埋めまで続ける</button>
       <button id="replayBtn" class="btn btn-primary">もう一回あそぶ</button>
     </div>
+  </div>
+</div>
+
+<!-- Ranking modal (single mode / camera only) -->
+<div id="rankModal">
+  <div class="rank-head">
+    <h2>🏆 ランキング</h2>
+    <button id="rankCloseBtn" class="rank-close">✕</button>
+  </div>
+  <div class="rank-scope">🏆 ランキングは「シングル探し（カメラモード）」で獲得した累計ポイントが対象です。ビンゴ（3×3）・デモモードのスコアは対象外です。</div>
+  <div class="rank-nick-row">
+    <input id="nickInput" type="text" maxlength="12" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="ニックネーム（1〜12文字）">
+    <button id="nickSaveBtn">登録</button>
+  </div>
+  <div id="nickMsg" class="rank-msg"></div>
+  <div id="rankSourceNote" class="rank-source"></div>
+  <div id="rankList" class="rank-list"></div>
+  <div id="rankMine" class="rank-mine"></div>
+  <div class="rank-foot">
+    <span id="rankUpdated">最終更新: -</span>
+    <span id="rankNext"></span>
   </div>
 </div>
 
@@ -1435,6 +1818,47 @@
   const RARITY_COL = { R: '#38bdf8', SR: '#c084fc', SSR: '#fbbf24', LR: '#ff3b81' };
   const RARITY_PTS = { R: 100, SR: 300, SSR: 700, LR: 1500 };
 
+  // ===== v4: config & storage keys =====
+  const SKIP_COOLDOWN_MS = 20000;    // スキップのクールタイム（20秒）
+  const SINGLE_NEXT_DELAY_MS = 1500; // GET後の余韻→自動で次のお題へ
+  // 訪問者数カウンター（abacus: 無料・認証不要・CORS "*" を curl で実機確認済み）
+  const VISITOR_API = {
+    base: 'https://abacus.jasoncameron.dev',
+    namespace: 'arbingo-katu-hati',
+    key: 'visits',
+    timeoutMs: 7000,
+  };
+  // ランキング（シングル探し・カメラモード限定）の接続設定。
+  // 未設定 (provider: 'none') のあいだは「この端末の記録」だけを表示し、全国ランキングは「接続待ち」と正直に表示します。
+  // Supabase を使う場合は provider を 'supabase' にして url / anonKey を入れるだけで有効になります。
+  const RANKING_CONFIG = {
+    provider: 'none', // 'none' | 'supabase' | 'firebase'
+    updateIntervalSec: 3600, // ランキング表示のキャッシュ更新間隔（1時間ごと）
+    topN: 20,
+    supabase: {
+      url: '',       // 例: 'https://xxxxxxxxxxxx.supabase.co'
+      anonKey: '',   // Supabase の anon public key（Project Settings > API）
+      table: 'scores',
+    },
+    firebase: {
+      projectId: '',
+      apiKey: '',
+      collection: 'scores',
+    },
+  };
+  const LS_KEYS = {
+    singleTotal: 'arbingo_single_total',
+    singleFound: 'arbingo_single_found',
+    singleDate: 'arbingo_single_date',
+    nickname: 'arbingo_nickname',
+    playerId: 'arbingo_player_id',
+    rankCache: 'arbingo_ranking_cache',
+    rankCachedAt: 'arbingo_ranking_cached_at',
+    visitLast: 'arbingo_visit_last',
+    gameMode: 'arbingo_game_mode',
+  };
+  const SESSION_VISIT_KEY = 'arbingo_visit_counted';
+
   const LINES = [
     [0,1,2],[3,4,5],[6,7,8],
     [0,3,6],[1,4,7],[2,5,8],
@@ -1497,6 +1921,39 @@
   const winStats = document.getElementById('winStats');
   const keepPlayingBtn = document.getElementById('keepPlayingBtn');
   const replayBtn = document.getElementById('replayBtn');
+
+  // v4 elements
+  const gmBingoBtn = document.getElementById('gmBingoBtn');
+  const gmSingleBtn = document.getElementById('gmSingleBtn');
+  const gmDesc = document.getElementById('gmDesc');
+  const topicModeRow = document.getElementById('topicModeRow');
+  const startMyTotal = document.getElementById('startMyTotal');
+  const openRankBtn = document.getElementById('openRankBtn');
+  const visitorPill = document.getElementById('visitorPill');
+  const visitorNum = document.getElementById('visitorNum');
+  const singleCard = document.getElementById('singleCard');
+  const scRarity = document.getElementById('scRarity');
+  const scPts = document.getElementById('scPts');
+  const scEmoji = document.getElementById('scEmoji');
+  const scLabel = document.getElementById('scLabel');
+  const scProgFill = document.getElementById('scProgFill');
+  const scSub = document.getElementById('scSub');
+  const scTotal = document.getElementById('scTotal');
+  const singleCtrls = document.getElementById('singleCtrls');
+  const skipBtn = document.getElementById('skipBtn');
+  const cleanToggleBtn = document.getElementById('cleanToggleBtn');
+  const cleanRestoreBtn = document.getElementById('cleanRestoreBtn');
+  const cleanBadge = document.getElementById('cleanBadge');
+  const rankModal = document.getElementById('rankModal');
+  const rankCloseBtn = document.getElementById('rankCloseBtn');
+  const nickInput = document.getElementById('nickInput');
+  const nickSaveBtn = document.getElementById('nickSaveBtn');
+  const nickMsg = document.getElementById('nickMsg');
+  const rankSourceNote = document.getElementById('rankSourceNote');
+  const rankList = document.getElementById('rankList');
+  const rankMine = document.getElementById('rankMine');
+  const rankUpdated = document.getElementById('rankUpdated');
+  const rankNext = document.getElementById('rankNext');
 
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
@@ -1564,6 +2021,23 @@
   let lastSeenHtml = '';
   let lastSeenAt = 0;
   const confetti = [];
+
+  // v4 state
+  let gameMode = 'bingo'; // 'bingo' | 'single'
+  let singleTarget = null;     // いま探している1つのお題
+  let singleProg = 0;          // ロックオン進捗 0..1
+  let singleScore = 0;         // シングル1セッションのポイント
+  let singleFoundCount = 0;    // シングル1セッションのGET数
+  let singleGotUntil = 0;      // GET演出の余韻終了時刻（performance.now基準）
+  let skipCooldownUntil = 0;   // スキップ可能になる時刻（performance.now基準）
+  let lastSkipKey = '';
+  let cleanHidden = false;
+  let lastCleanBadge = '';
+  let singleStats = { total: 0, found: 0, date: '' }; // 累計（シングル・カメラのみ／localStorage）
+  let rankFetching = false;
+  let rankTickTimer = null;
+  let rankModalOpen = false;
+  let rankSyncTimer = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -1686,6 +2160,12 @@
 
   function computeRefineNeed() {
     refineNeed = new Set();
+    if (gameMode === 'single') {
+      if (singleTarget && singleTarget.src === 'mobilenet') {
+        for (const a of (singleTarget.also || [])) { if (BY_CLS[a]) refineNeed.add(a); }
+      }
+      return;
+    }
     for (const c of board) {
       if (c.found) continue;
       if (c.src === 'mobilenet') {
@@ -1948,7 +2428,7 @@
   function getReticleRect() {
     const size = Math.min(viewW, viewH) * 0.46;
     const cx = viewW * 0.5;
-    const cy = viewH * 0.38;
+    const cy = viewH * (gameMode === 'single' ? 0.54 : 0.38);
     return { x: cx - size / 2, y: cy - size / 2, w: size, h: size };
   }
 
@@ -2015,7 +2495,7 @@
       if (fresh) continue;
       let pri = Math.log(area + 1) + (now - (prev ? prev.t : 0)) / 4000;
       if (refineNeed.has(p.class)) pri += 40;
-      if (board.some((c) => !c.found && (c.id === p.class || (c.also && c.also.indexOf(p.class) >= 0)))) pri += 15;
+      if (isWantedId(p.class)) pri += 15;
       if (!best || pri > best.pri) best = { p, pri, cx, cy };
     }
     if (!best) return false;
@@ -2109,7 +2589,7 @@
     let col = 'rgba(255,255,255,0.55)';
     let label = mnReady ? '🔍 詳細AI' : (mnLoading ? '🔍 詳細AI 読込中…' : '🔍 詳細AI なし（COCOのみ）');
     if (act) {
-      const target = board.some((c) => !c.found && act.hits.indexOf(c.id) >= 0);
+      const target = isTargetHits(act.hits);
       col = target ? '#34d399' : '#c084fc';
       label = `🔍 ${act.info.emoji} ${act.info.r ? '[' + act.info.r + '] ' : ''}${act.info.label}${act.info.isEnglishOnly ? '（AI推定）' : ''} ${Math.round(act.prob * 100)}%`;
     }
@@ -2165,7 +2645,7 @@
       if (entry.isEnglishOnly && !engOn) return;
       if (entry.r === null && !engOn) return;
       const hits = [entry.id].concat(entry.also || []);
-      const target = board.some((c) => !c.found && hits.indexOf(c.id) >= 0);
+      const target = isTargetHits(hits);
       const key = (kind === 'coco' ? 'c:' : 'm:') + entry.id;
       const prev = map.get(key);
       if (!prev || score > prev.score) {
@@ -2225,7 +2705,12 @@
     }
 
     const foundCnt = board.filter((b) => b.found).length;
-    statsPill.textContent = `${formatElapsed()} · ${foundCnt}/9 · ${score}pt`;
+    if (gameMode === 'single') {
+      statsPill.textContent = `${formatElapsed()} · ${singleFoundCount}個 · ${singleScore}pt`;
+      if (singleGotUntil && now >= singleGotUntil) { singleGotUntil = 0; nextSingleTarget(); }
+    } else {
+      statsPill.textContent = `${formatElapsed()} · ${foundCnt}/9 · ${score}pt`;
+    }
 
     if (mode === 'camera') {
       runDetect(now);
@@ -2252,13 +2737,10 @@
         const ref = getRefineForPred(p, now);
         const detEntry = ref && ref.entry ? ref.entry : item;
         const hits = [item.id].concat(ref && ref.entry ? [ref.entry.id].concat(ref.entry.also || []) : []);
-        let matched = null;
-        for (const c of board) {
-          if (!c.found && hits.indexOf(c.id) >= 0) { matched = c; break; }
-        }
-        const isTarget = !!matched;
+        const tprog = targetProgFor(hits);
+        const isTarget = tprog !== null;
         if (isTarget) {
-          drawBox(x, y, w, h, detEntry, p.score, true, matched.prog, !!(ref && ref.entry), !!(ref && ref.entry && ref.entry.isEnglishOnly));
+          drawBox(x, y, w, h, detEntry, p.score, true, tprog, !!(ref && ref.entry), !!(ref && ref.entry && ref.entry.isEnglishOnly));
         } else if (showAllBoxes) {
           drawBox(x, y, w, h, detEntry, ref && ref.entry ? ref.prob : p.score, false, 0, !!(ref && ref.entry), !!(ref && ref.entry && ref.entry.isEnglishOnly));
         }
@@ -2285,25 +2767,43 @@
         for (const hid of cAct.hits) hitIds.add(hid);
       }
 
-      let dirty = false;
-      board.forEach((cell, i) => {
-        if (cell.found) return;
-        const prev = cell.prog;
-        if (hitIds.has(cell.id)) {
-          cell.prog = Math.min(1, cell.prog + dt / LOCK_HOLD);
-          if (cell.prog >= 1) { markFound(i); return; }
-        } else {
-          cell.prog = Math.max(0, cell.prog - dt * 1.1);
+      if (gameMode === 'single') {
+        if (singleTarget && !singleGotUntil) {
+          const th = [singleTarget.id].concat(singleTarget.also || []);
+          let hit = false;
+          for (const h of th) { if (hitIds.has(h)) { hit = true; break; } }
+          const prevProg = singleProg;
+          if (hit) {
+            singleProg = Math.min(1, singleProg + dt / LOCK_HOLD);
+            if (singleProg >= 1) singleFound(now);
+          } else {
+            singleProg = Math.max(0, singleProg - dt * 1.1);
+          }
+          if (Math.abs(singleProg - prevProg) > 0.02) updateScProg(singleProg);
         }
-        if (Math.abs(cell.prog - prev) > 0.04) dirty = true;
-      });
-      if (dirty) {
-        const progs = boardGrid.querySelectorAll('.prog');
-        board.forEach((c, i) => {
-          if (progs[i]) progs[i].style.width = `${Math.round(c.prog * 100)}%`;
+      } else {
+        let dirty = false;
+        board.forEach((cell, i) => {
+          if (cell.found) return;
+          const prev = cell.prog;
+          if (hitIds.has(cell.id)) {
+            cell.prog = Math.min(1, cell.prog + dt / LOCK_HOLD);
+            if (cell.prog >= 1) { markFound(i); return; }
+          } else {
+            cell.prog = Math.max(0, cell.prog - dt * 1.1);
+          }
+          if (Math.abs(cell.prog - prev) > 0.04) dirty = true;
         });
+        if (dirty) {
+          const progs = boardGrid.querySelectorAll('.prog');
+          board.forEach((c, i) => {
+            if (progs[i]) progs[i].style.width = `${Math.round(c.prog * 100)}%`;
+          });
+        }
       }
     }
+
+    updatePerFrameUi(now);
 
     // Confetti
     for (let i = confetti.length - 1; i >= 0; i--) {
@@ -2322,6 +2822,648 @@
       ctx.fillRect(-f.size / 2, -f.size / 3, f.size, f.size * 0.65);
       ctx.restore();
     }
+  }
+
+  // ===== v4: Clean UI (スッキリ表示) =====
+  function setCleanUi(v) {
+    cleanHidden = !!v;
+    document.body.classList.toggle('clean-ui', cleanHidden);
+    lastCleanBadge = '';
+  }
+
+  // ===== v4: Single mode (シングル探し) =====
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function isoToDateStr(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function loadSingleStats() {
+    let total = 0;
+    let found = 0;
+    let date = '';
+    try {
+      total = Math.max(0, parseInt(localStorage.getItem(LS_KEYS.singleTotal) || '0', 10) || 0);
+      found = Math.max(0, parseInt(localStorage.getItem(LS_KEYS.singleFound) || '0', 10) || 0);
+      date = localStorage.getItem(LS_KEYS.singleDate) || '';
+    } catch (e) {}
+    return { total, found, date };
+  }
+
+  function saveSingleStats() {
+    try {
+      localStorage.setItem(LS_KEYS.singleTotal, String(singleStats.total));
+      localStorage.setItem(LS_KEYS.singleFound, String(singleStats.found));
+      localStorage.setItem(LS_KEYS.singleDate, singleStats.date || '');
+    } catch (e) {}
+  }
+
+  // 累計・ランキング対象は「シングル探し の カメラモード」でGETしたポイントだけ
+  function addCumulativePoints(pts) {
+    singleStats.total += pts;
+    singleStats.found += 1;
+    singleStats.date = todayStr();
+    saveSingleStats();
+  }
+
+  function refreshStartTotals() {
+    startMyTotal.textContent = `🏆 あなたの累計（シングル探し・カメラ限定）: ${singleStats.total.toLocaleString()}pt ・ ${singleStats.found}個 ・ 最終プレイ ${singleStats.date || '-'}`;
+  }
+
+  function getSinglePool() {
+    let pool = getPoolByEnv(envMode);
+    if (engOn) {
+      const eng = getEngOnlyList().filter((e) => envMode === 'all' || e.env === envMode || e.env === 'both');
+      pool = pool.concat(eng);
+    }
+    return pool;
+  }
+
+  function nextSingleTarget(avoidSame = true) {
+    const prevId = singleTarget ? singleTarget.id : null;
+    const pool = getSinglePool();
+    let cand = null;
+    if (pool.length) {
+      for (let i = 0; i < 20; i++) {
+        const e = pool[Math.floor(Math.random() * pool.length)];
+        if (!avoidSame || !prevId || e.id !== prevId) { cand = e; break; }
+      }
+      if (!cand) cand = pool[Math.floor(Math.random() * pool.length)];
+    }
+    singleTarget = cand ? Object.assign({}, cand) : null;
+    singleProg = 0;
+    singleGotUntil = 0;
+    computeRefineNeed();
+    scProgFill.style.width = '0%';
+    renderSingleCard(false);
+  }
+
+  function updateScProg(p) {
+    const v = Math.max(0, Math.min(1, p || 0));
+    scProgFill.style.width = `${Math.round(v * 100)}%`;
+    const r = singleTarget ? (singleTarget.isEnglishOnly ? 'EN' : singleTarget.r) : 'R';
+    scProgFill.style.background = RARITY_COL[r] || '#34d399';
+  }
+
+  function renderSingleCard(got) {
+    if (gameMode !== 'single') return;
+    const t = singleTarget;
+    if (!t) {
+      scRarity.textContent = 'R';
+      scRarity.className = 'sc-r R';
+      scPts.textContent = '';
+      scEmoji.textContent = '🔍';
+      scLabel.textContent = 'お題を準備中…';
+      scSub.textContent = '';
+      scTotal.textContent = '';
+      return;
+    }
+    const pts = RARITY_PTS[t.r] || 100;
+    const rtag = t.isEnglishOnly ? 'EN' : t.r;
+    scRarity.textContent = rtag;
+    scRarity.className = 'sc-r ' + rtag;
+    scPts.textContent = `+${pts}pt`;
+    scEmoji.textContent = t.emoji || '🔍';
+    scLabel.textContent = t.isEnglishOnly ? `${t.label}（AI推定）` : t.label;
+    singleCard.classList.toggle('got', !!got);
+    if (got) {
+      scSub.textContent = `🎉 GET! +${pts}pt — まもなく次のお題へ…`;
+    } else if (mode === 'demo') {
+      scSub.textContent = 'デモ（練習・ランキング対象外）— このカードをタップでGET';
+    } else {
+      scSub.textContent = '枠か中央に入れて0.65秒キープでGET！見つからない時はスキップ（20秒CT）';
+    }
+    scTotal.innerHTML = `🏆 累計（シングル・カメラ限定）: <strong>${singleStats.total.toLocaleString()}pt</strong> ・ ${singleStats.found}個 ・ 最終 ${esc(singleStats.date || '-')}`;
+    updateScProg(got ? 1 : singleProg);
+  }
+
+  function startSingleSession() {
+    board = [];
+    refineByCls = new Map();
+    centerHist = [];
+    singleScore = 0;
+    singleFoundCount = 0;
+    singleProg = 0;
+    singleGotUntil = 0;
+    singleTarget = null;
+    skipCooldownUntil = 0;
+    lastSkipKey = '';
+    startTime = performance.now();
+    nextSingleTarget(false);
+  }
+
+  function singleFound(now) {
+    if (gameMode !== 'single' || !singleTarget || singleGotUntil) return;
+    const t = singleTarget;
+    const pts = RARITY_PTS[t.r] || 100;
+    singleScore += pts;
+    singleFoundCount += 1;
+    playGetSfx(t.r);
+    showToast(`${t.emoji} [${t.r}] ${t.label} +${pts}pt`, t.r === 'SSR' || t.r === 'LR');
+    if (t.r === 'LR' || t.r === 'SSR') spawnConfetti(t.r === 'LR' ? 70 : 36);
+    // 累計・ランキングには「シングル探し × カメラモード」のGETだけを加算（デモは練習なので加算しない）
+    if (mode === 'camera') {
+      addCumulativePoints(pts);
+      scheduleRankSync();
+    }
+    singleGotUntil = now + SINGLE_NEXT_DELAY_MS;
+    singleProg = 1;
+    renderSingleCard(true);
+  }
+
+  function skipSingle() {
+    if (gameMode !== 'single') return;
+    const now = performance.now();
+    if (singleGotUntil) return;
+    if (now < skipCooldownUntil) return;
+    skipCooldownUntil = now + SKIP_COOLDOWN_MS;
+    lastSkipKey = '';
+    nextSingleTarget(true);
+    showToast('⏭ スキップ', false);
+    updatePerFrameUi(now);
+  }
+
+  function targetProgFor(hits) {
+    if (gameMode === 'single') {
+      if (!singleTarget || singleGotUntil) return null;
+      const th = [singleTarget.id].concat(singleTarget.also || []);
+      for (const h of hits) { if (th.indexOf(h) >= 0) return singleProg; }
+      return null;
+    }
+    for (const c of board) {
+      if (!c.found && hits.indexOf(c.id) >= 0) return c.prog;
+    }
+    return null;
+  }
+
+  function isTargetHits(hits) {
+    if (gameMode === 'single') {
+      if (!singleTarget) return false;
+      const th = [singleTarget.id].concat(singleTarget.also || []);
+      for (const h of hits) { if (th.indexOf(h) >= 0) return true; }
+      return false;
+    }
+    return board.some((c) => !c.found && hits.indexOf(c.id) >= 0);
+  }
+
+  function isWantedId(id) {
+    if (gameMode === 'single') {
+      if (!singleTarget) return false;
+      if (singleTarget.id === id) return true;
+      if (singleTarget.also && singleTarget.also.indexOf(id) >= 0) return true;
+      const clsEntry = BY_CLS[id];
+      return !!(clsEntry && clsEntry.id === singleTarget.id);
+    }
+    return board.some((c) => !c.found && (c.id === id || (c.also && c.also.indexOf(id) >= 0)));
+  }
+
+  function updatePerFrameUi(now) {
+    if (gameMode === 'single') {
+      const remain = Math.max(0, Math.ceil((skipCooldownUntil - now) / 1000));
+      const waiting = !!singleGotUntil;
+      const key = `${remain}|${waiting ? 1 : 0}`;
+      if (key !== lastSkipKey) {
+        lastSkipKey = key;
+        skipBtn.disabled = remain > 0 || waiting;
+        skipBtn.classList.toggle('cooling', remain > 0 || waiting);
+        if (waiting) skipBtn.textContent = '⏭ 次のお題へ…';
+        else if (remain > 0) skipBtn.textContent = `⏭ スキップ（クールタイム あと${remain}秒）`;
+        else skipBtn.textContent = '⏭ スキップ（お題をチェンジ）';
+      }
+    }
+    if (document.body.classList.contains('clean-ui')) {
+      let txt = '';
+      if (gameMode === 'single' && singleTarget) {
+        const t = singleTarget;
+        const pts = RARITY_PTS[t.r] || 100;
+        txt = `${t.emoji} ${t.isEnglishOnly ? t.label + '（AI推定）' : t.label} [${t.isEnglishOnly ? 'EN' : t.r}] +${pts}pt` + (mode === 'demo' ? ' ・練習' : '');
+      } else {
+        const foundCnt = board.filter((b) => b.found).length;
+        txt = `🎯 ${foundCnt}/9 · ${score}pt`;
+      }
+      if (txt !== lastCleanBadge) {
+        lastCleanBadge = txt;
+        cleanBadge.textContent = txt;
+      }
+    }
+  }
+
+  // ===== v4: Ranking (シングル探し・カメラモード限定) =====
+  function trimSlash(u) { return String(u || '').replace(/\/+$/, ''); }
+
+  function isRankingConfigured() {
+    if (RANKING_CONFIG.provider === 'supabase') {
+      return !!(RANKING_CONFIG.supabase && RANKING_CONFIG.supabase.url && RANKING_CONFIG.supabase.anonKey);
+    }
+    if (RANKING_CONFIG.provider === 'firebase') {
+      return !!(RANKING_CONFIG.firebase && RANKING_CONFIG.firebase.projectId && RANKING_CONFIG.firebase.apiKey);
+    }
+    return false;
+  }
+
+  function getRankIntervalMs() {
+    const sec = Math.max(60, Number(RANKING_CONFIG.updateIntervalSec) || 3600);
+    return sec * 1000;
+  }
+
+  function getPlayerId() {
+    let id = '';
+    try { id = localStorage.getItem(LS_KEYS.playerId) || ''; } catch (e) {}
+    if (!id) {
+      const rnd = new Uint8Array(12);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(rnd);
+      else for (let i = 0; i < rnd.length; i++) rnd[i] = Math.floor(Math.random() * 256);
+      id = 'p-' + Array.from(rnd).map((b) => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem(LS_KEYS.playerId, id); } catch (e) {}
+    }
+    return id;
+  }
+
+  function getSavedNickname() {
+    try { return localStorage.getItem(LS_KEYS.nickname) || ''; } catch (e) { return ''; }
+  }
+
+  function getNicknameForRank() {
+    return getSavedNickname() || '名無しさん';
+  }
+
+  const NG_WORDS = [
+    '死ね', 'しね', '氏ね', '殺す', '殺し', 'ころす', '消えろ', 'きえろ', 'うざい', 'うぜぇ',
+    'バカ', 'ばか', 'アホ', 'あほ', 'クズ', 'くず', 'ブス', 'ぶす', 'デブ', 'でぶ',
+    'きもい', 'キモい', 'うんこ', 'うんち', 'ちんこ', 'まんこ', 'おっぱい', 'せっくす', 'セックス', 'レイプ',
+    'fuck', 'shit', 'bitch', 'asshole', 'cunt', 'dick', 'pussy', 'whore', 'slut', 'porn', 'rape', 'kys', 'nigg',
+  ];
+
+  // ニックネームの簡易フィルター（1〜12文字・空白トリム・URL/メール/電話番号/NGワード）
+  function validateNickname(raw) {
+    let s = String(raw == null ? '' : raw).normalize('NFKC').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
+    s = s.replace(/\s+/g, ' ');
+    if (!s) return { ok: false, msg: 'ニックネームを入力してね' };
+    const chars = Array.from(s);
+    if (chars.length > 12) return { ok: false, msg: '12文字以内で入力してね' };
+    if (/https?:\/\//i.test(s) || /www\./i.test(s) || /\b[a-z0-9-]+\.(com|net|org|jp|io|xyz|info|me|ly|app|dev|co|tv|biz|cc|site|shop|link)\b/i.test(s)) {
+      return { ok: false, msg: 'URLはニックネームに使えません' };
+    }
+    if (s.indexOf('@') >= 0 || /[a-z0-9._%+-]+@[a-z0-9.-]+/i.test(s)) return { ok: false, msg: 'メールアドレスっぽい文字列は使えません' };
+    const digits = s.replace(/[^0-9]/g, '');
+    if (digits.length >= 9 || /[0-9][0-9\-\s()+]{8,}/.test(s)) return { ok: false, msg: '電話番号っぽい文字列は使えません' };
+    const lower = s.toLowerCase();
+    for (const w of NG_WORDS) {
+      if (lower.indexOf(w.toLowerCase()) >= 0) return { ok: false, msg: '使えないことばが含まれています' };
+    }
+    return { ok: true, value: s };
+  }
+
+  function buildLocalRows() {
+    return [{
+      player_id: getPlayerId(),
+      nickname: getNicknameForRank(),
+      total: singleStats.total,
+      found: singleStats.found,
+      date: singleStats.date || '-',
+      me: true,
+    }];
+  }
+
+  function readRankCache() {
+    try {
+      const raw = localStorage.getItem(LS_KEYS.rankCache);
+      if (!raw) return null;
+      const c = JSON.parse(raw);
+      if (!c || !Array.isArray(c.rows)) return null;
+      const at = parseInt(localStorage.getItem(LS_KEYS.rankCachedAt) || String(c.fetchedAt || 0), 10);
+      c.fetchedAt = Number(c.fetchedAt) || at || 0;
+      return c;
+    } catch (e) { return null; }
+  }
+
+  async function fetchSupabaseRanking() {
+    const sb = RANKING_CONFIG.supabase;
+    const table = encodeURIComponent(sb.table || 'scores');
+    const limit = Math.max(1, Number(RANKING_CONFIG.topN) || 20);
+    const url = `${trimSlash(sb.url)}/rest/v1/${table}?select=player_id,nickname,score,found_count,updated_at&order=score.desc,updated_at.asc&limit=${limit}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        apikey: sb.anonKey,
+        Authorization: 'Bearer ' + sb.anonKey,
+        Accept: 'application/json',
+      },
+    });
+    if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+    const arr = await res.json();
+    if (!Array.isArray(arr)) throw new Error('Supabase: 想定外のレスポンス');
+    const me = getPlayerId();
+    return arr.map((r) => ({
+      player_id: r.player_id,
+      nickname: r.nickname || '名無しさん',
+      total: Number(r.score) || 0,
+      found: Number(r.found_count) || 0,
+      date: isoToDateStr(r.updated_at) || '-',
+      me: r.player_id === me,
+    })).sort((a, b) => b.total - a.total);
+  }
+
+  async function fetchFirebaseRanking() {
+    const fb = RANKING_CONFIG.firebase;
+    const project = encodeURIComponent(fb.projectId);
+    const key = encodeURIComponent(fb.apiKey);
+    const url = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery?key=${key}`;
+    const body = {
+      structuredQuery: {
+        from: [{ collectionId: fb.collection || 'scores' }],
+        orderBy: [{ field: { fieldPath: 'score' }, direction: 'DESCENDING' }],
+        limit: Math.max(1, Number(RANKING_CONFIG.topN) || 20),
+      },
+    };
+    const res = await fetch(url, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error('Firestore HTTP ' + res.status);
+    const arr = await res.json();
+    const val = (f) => {
+      if (!f) return null;
+      if (f.integerValue != null) return Number(f.integerValue);
+      if (f.doubleValue != null) return Number(f.doubleValue);
+      if (f.stringValue != null) return f.stringValue;
+      return null;
+    };
+    const me = getPlayerId();
+    return (Array.isArray(arr) ? arr : []).filter((x) => x && x.document).map((x) => {
+      const f = x.document.fields || {};
+      return {
+        player_id: val(f.player_id),
+        nickname: val(f.nickname) || '名無しさん',
+        total: Number(val(f.score)) || 0,
+        found: Number(val(f.found_count)) || 0,
+        date: isoToDateStr(val(f.updated_at)) || '-',
+        me: val(f.player_id) === me,
+      };
+    }).sort((a, b) => b.total - a.total);
+  }
+
+  // 自分の累計をランキングDBへ送信（DB未設定なら何もしない）
+  async function submitScoreToRanking() {
+    if (!isRankingConfigured()) return false;
+    const payload = {
+      player_id: getPlayerId(),
+      nickname: getNicknameForRank(),
+      score: singleStats.total,
+      found_count: singleStats.found,
+      updated_at: new Date().toISOString(),
+    };
+    if (RANKING_CONFIG.provider === 'supabase') {
+      const sb = RANKING_CONFIG.supabase;
+      const table = encodeURIComponent(sb.table || 'scores');
+      const url = `${trimSlash(sb.url)}/rest/v1/${table}?on_conflict=player_id`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          apikey: sb.anonKey,
+          Authorization: 'Bearer ' + sb.anonKey,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify([payload]),
+      });
+      if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+      return true;
+    }
+    if (RANKING_CONFIG.provider === 'firebase') {
+      const fb = RANKING_CONFIG.firebase;
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fb.projectId)}/databases/(default)/documents/${encodeURIComponent(fb.collection || 'scores')}/${encodeURIComponent(payload.player_id)}?key=${encodeURIComponent(fb.apiKey)}`;
+      const body = {
+        fields: {
+          player_id: { stringValue: payload.player_id },
+          nickname: { stringValue: payload.nickname },
+          score: { integerValue: String(payload.score) },
+          found_count: { integerValue: String(payload.found_count) },
+          updated_at: { timestampValue: payload.updated_at },
+        },
+      };
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error('Firestore HTTP ' + res.status);
+      return true;
+    }
+    return false;
+  }
+
+  function scheduleRankSync() {
+    if (!isRankingConfigured()) return;
+    if (rankSyncTimer) clearTimeout(rankSyncTimer);
+    rankSyncTimer = setTimeout(() => {
+      rankSyncTimer = null;
+      submitScoreToRanking().catch(() => {});
+    }, 600);
+  }
+
+  // ランキングデータは updateIntervalSec（既定1時間）ごとにキャッシュ更新
+  async function refreshRanking(force) {
+    const now = Date.now();
+    const intervalMs = getRankIntervalMs();
+    const cache = readRankCache();
+    if (!force && cache && !cache.error && (now - cache.fetchedAt) < intervalMs) return cache;
+    if (rankFetching) return cache || { rows: buildLocalRows(), source: 'local', fetchedAt: now, error: null };
+    rankFetching = true;
+    let out;
+    try {
+      if (isRankingConfigured()) {
+        try {
+          const rows = RANKING_CONFIG.provider === 'supabase' ? await fetchSupabaseRanking() : await fetchFirebaseRanking();
+          out = { rows, source: RANKING_CONFIG.provider, fetchedAt: now, error: null };
+        } catch (e) {
+          const err = (e && e.message) ? e.message : String(e);
+          if (cache && cache.rows && cache.rows.length && cache.source !== 'local') {
+            out = Object.assign({}, cache, { error: err });
+          } else {
+            out = { rows: buildLocalRows(), source: 'local', fetchedAt: now, error: err };
+          }
+        }
+      } else {
+        out = { rows: buildLocalRows(), source: 'local', fetchedAt: now, error: null };
+      }
+      try {
+        localStorage.setItem(LS_KEYS.rankCache, JSON.stringify(out));
+        localStorage.setItem(LS_KEYS.rankCachedAt, String(out.fetchedAt));
+      } catch (e) {}
+    } finally {
+      rankFetching = false;
+    }
+    return out;
+  }
+
+  function renderRankList(cache) {
+    const configured = isRankingConfigured();
+    const rows = cache && Array.isArray(cache.rows) ? cache.rows : [];
+    rankSourceNote.classList.remove('warn');
+    if (!configured) {
+      rankSourceNote.textContent = '🌐 全国ランキング: 未接続（DB接続待ち）— いまは「この端末の記録」を表示しています。';
+    } else if (cache && cache.error) {
+      rankSourceNote.classList.add('warn');
+      rankSourceNote.textContent = `⚠️ 全国ランキングを取得できませんでした（${cache.error}）。前回のキャッシュを表示しています。`;
+    } else {
+      rankSourceNote.textContent = `🌐 全国ランキング（${cache && cache.source === 'supabase' ? 'Supabase' : 'Firebase'}）を表示中。`;
+    }
+    let list = rows.slice();
+    if (!configured) {
+      // ローカル記録は常に最新の自分の累計を表示（キャッシュの更新サイクルは維持）
+      list = buildLocalRows();
+    }
+    if (!list.length) {
+      rankList.innerHTML = '<div class="rank-empty">まだ記録がありません。シングル探し（カメラ）でポイントを獲得しよう！</div>';
+      return;
+    }
+    rankList.innerHTML = list.slice(0, Math.max(1, Number(RANKING_CONFIG.topN) || 20)).map((r, i) =>
+      `<div class="rank-row${r.me ? ' me' : ''}">` +
+      `<span class="rk">${i + 1}</span>` +
+      `<span class="rn">${esc(r.nickname)}${r.me ? '（あなた）' : ''}</span>` +
+      `<span class="rp">${Number(r.total || 0).toLocaleString()}pt</span>` +
+      `<span class="rd">${esc(r.date || '-')}</span>` +
+      `</div>`
+    ).join('');
+  }
+
+  function fmtClock(ts) {
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function updateRankFoot() {
+    const cache = readRankCache();
+    const intervalMs = getRankIntervalMs();
+    if (!cache || !cache.fetchedAt) {
+      rankUpdated.textContent = '最終更新: -';
+      rankNext.textContent = '';
+      return;
+    }
+    rankUpdated.textContent = `最終更新: ${fmtClock(cache.fetchedAt)}（${Math.round(intervalMs / 60000)}分ごとに更新）`;
+    const remainSec = Math.max(0, Math.ceil((cache.fetchedAt + intervalMs - Date.now()) / 1000));
+    const mm = Math.floor(remainSec / 60);
+    const ss = remainSec % 60;
+    rankNext.textContent = `次回更新まで ${mm}:${String(ss).padStart(2, '0')}`;
+  }
+
+  function renderRankMine() {
+    rankMine.innerHTML = `あなたの現在の累計: <strong>${singleStats.total.toLocaleString()}pt</strong>（見つけた数 ${singleStats.found}個・最終プレイ ${esc(singleStats.date || '-')}）<br>` +
+      '※シングル探し（カメラモード）のGETだけが加算されます。ビンゴ・デモは対象外。獲得のたびに端末に即保存され、ランキング表示は1時間ごとに更新されます。';
+  }
+
+  function rankTick() {
+    if (!rankModalOpen) return;
+    updateRankFoot();
+    const cache = readRankCache();
+    const intervalMs = getRankIntervalMs();
+    if ((!cache || (!cache.error && (Date.now() - cache.fetchedAt) >= intervalMs)) && !rankFetching) {
+      refreshRanking(true).then((c) => { if (rankModalOpen) { renderRankList(c); updateRankFoot(); renderRankMine(); } });
+    }
+  }
+
+  function openRankModal() {
+    rankModal.classList.add('open');
+    rankModalOpen = true;
+    nickInput.value = getSavedNickname();
+    nickMsg.textContent = '';
+    nickMsg.classList.remove('ok');
+    renderRankMine();
+    const cache = readRankCache();
+    if (cache) renderRankList(cache);
+    else rankList.innerHTML = '<div class="rank-empty">読み込み中…</div>';
+    updateRankFoot();
+    refreshRanking(false).then((c) => { if (rankModalOpen) { renderRankList(c); updateRankFoot(); renderRankMine(); } });
+    if (rankTickTimer) clearInterval(rankTickTimer);
+    rankTickTimer = setInterval(rankTick, 1000);
+  }
+
+  function closeRankModal() {
+    rankModalOpen = false;
+    rankModal.classList.remove('open');
+    if (rankTickTimer) { clearInterval(rankTickTimer); rankTickTimer = null; }
+    refreshStartTotals();
+  }
+
+  function saveNickname() {
+    const res = validateNickname(nickInput.value);
+    if (!res.ok) {
+      nickMsg.classList.remove('ok');
+      nickMsg.textContent = '⚠️ ' + res.msg;
+      return;
+    }
+    try { localStorage.setItem(LS_KEYS.nickname, res.value); } catch (e) {}
+    nickInput.value = res.value;
+    nickMsg.classList.add('ok');
+    nickMsg.textContent = `✅ ニックネームを登録しました: ${res.value}`;
+    if (isRankingConfigured()) {
+      scheduleRankSync();
+      refreshRanking(true).then((c) => renderRankList(c));
+    } else {
+      renderRankList(readRankCache());
+    }
+    refreshStartTotals();
+  }
+
+  // ===== v4: Visitor counter (abacus) =====
+  async function initVisitorCount() {
+    if (!visitorNum) return;
+    let cached = null;
+    try {
+      const v = parseInt(localStorage.getItem(LS_KEYS.visitLast) || '', 10);
+      if (Number.isFinite(v) && v >= 0) cached = v;
+    } catch (e) {}
+    let counted = false;
+    try { counted = sessionStorage.getItem(SESSION_VISIT_KEY) === '1'; } catch (e) {}
+    if (cached != null && counted) visitorNum.textContent = `${cached.toLocaleString()}人`;
+    else if (cached != null) visitorNum.textContent = `${cached.toLocaleString()}人（更新中…）`;
+    else visitorNum.textContent = '集計中…';
+    if (typeof fetch !== 'function') {
+      visitorPill.classList.add('offline');
+      visitorNum.textContent = cached != null ? `${cached.toLocaleString()}人（前回の記録）` : '接続できません';
+      return;
+    }
+    const endpoint = counted ? 'get' : 'hit';
+    const url = `${VISITOR_API.base}/${endpoint}/${encodeURIComponent(VISITOR_API.namespace)}/${encodeURIComponent(VISITOR_API.key)}`;
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), VISITOR_API.timeoutMs) : null;
+      const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const val = Number(data && (data.value != null ? data.value : data.count));
+      if (!Number.isFinite(val)) throw new Error('bad json');
+      if (!counted) { try { sessionStorage.setItem(SESSION_VISIT_KEY, '1'); } catch (e) {} }
+      try { localStorage.setItem(LS_KEYS.visitLast, String(val)); } catch (e) {}
+      visitorPill.classList.remove('offline');
+      visitorNum.textContent = `${val.toLocaleString()}人`;
+    } catch (e) {
+      visitorPill.classList.add('offline');
+      if (cached != null) visitorNum.textContent = `${cached.toLocaleString()}人（前回の記録）`;
+      else visitorNum.textContent = '接続できません';
+    }
+  }
+
+  function setGameMode(gm, btn) {
+    gameMode = gm === 'single' ? 'single' : 'bingo';
+    [gmBingoBtn, gmSingleBtn].forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    gmDesc.textContent = gameMode === 'single'
+      ? '🔍 ランダムに選ばれた1つの物を探してGET→自動で次のお題へ。スキップは20秒クールタイム。🏆 ランキングはシングル探し（カメラモード）限定！'
+      : '🎯 3×3の9マスをそろえてビンゴ！ビンゴのスコアはランキング対象外（お楽しみスコア）です。🏆 ランキングはシングル探し（カメラモード）限定。';
+    try { localStorage.setItem(LS_KEYS.gameMode, gameMode); } catch (e) {}
+    updateCustomUi();
   }
 
   // ===== English-label toggle =====
@@ -2395,6 +3537,9 @@
         }
         if (changed) { computeRefineNeed(); renderBoard(); }
       }
+      if (gameMode === 'single' && singleTarget && singleTarget.isEnglishOnly) {
+        nextSingleTarget(true);
+      }
     }
     syncEngUi();
     updateCustomUi();
@@ -2406,10 +3551,14 @@
 
   // ===== Custom Picker =====
   function updateCustomUi() {
-    openPickerBtn.style.display = boardMode === 'custom' ? 'block' : 'none';
+    const bingoUi = gameMode === 'bingo';
+    topicModeRow.style.display = bingoUi ? 'flex' : 'none';
+    openPickerBtn.style.display = (bingoUi && boardMode === 'custom') ? 'block' : 'none';
     openPickerBtn.textContent = `お題を9個えらぶ（${customSelected.length}/9）`;
     pickerCount.textContent = `${customSelected.length} / 9`;
-    if (boardMode === 'custom') {
+    if (!bingoUi) {
+      customPreviewNote.textContent = 'シングル探しでは1個ずつランダムにお題が出ます（環境フィルター・英語ラベル設定に従います）';
+    } else if (boardMode === 'custom') {
       customPreviewNote.textContent = customSelected.length < 9
         ? '不足分はスタート時にランダムで補充されます'
         : 'カスタム9個セット完了！';
@@ -2535,9 +3684,28 @@
     startScreen.style.display = 'none';
     hudTop.style.display = 'flex';
     bingoDock.style.display = 'flex';
+    cleanToggleBtn.style.display = 'block';
     lastSeenHtml = '';
     lastSeenAt = 0;
-    pickBoard();
+    setCleanUi(false);
+    document.body.classList.toggle('single-ui', gameMode === 'single');
+    if (gameMode === 'single') {
+      bingoDock.classList.add('single-mode');
+      boardWrap.style.display = 'none';
+      singleCard.style.display = 'block';
+      singleCtrls.style.display = 'block';
+      shuffleBtn.style.display = 'none';
+      toggleBoardBtn.style.display = 'none';
+      lastSkipKey = '';
+      startSingleSession();
+    } else {
+      bingoDock.classList.remove('single-mode');
+      singleCard.style.display = 'none';
+      singleCtrls.style.display = 'none';
+      shuffleBtn.style.display = '';
+      toggleBoardBtn.style.display = '';
+      pickBoard();
+    }
     lastFrame = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
@@ -2552,11 +3720,22 @@
     latestPreds = [];
     refineByCls = new Map();
     centerHist = [];
+    singleTarget = null;
+    singleGotUntil = 0;
+    setCleanUi(false);
+    document.body.classList.remove('single-ui');
+    singleCard.style.display = 'none';
+    singleCtrls.style.display = 'none';
+    cleanToggleBtn.style.display = 'none';
+    bingoDock.classList.remove('single-mode');
+    shuffleBtn.style.display = '';
+    toggleBoardBtn.style.display = '';
     hudTop.style.display = 'none';
     bingoDock.style.display = 'none';
     winModal.classList.remove('open');
     startScreen.style.display = 'flex';
     errorBanner.style.display = 'none';
+    refreshStartTotals();
   }
 
   // Wire buttons
@@ -2670,9 +3849,30 @@
     toggleBoardBtn.textContent = boardVisible ? '隠す' : '表示';
   });
 
+  // v4 wire buttons
+  gmBingoBtn.addEventListener('click', () => setGameMode('bingo', gmBingoBtn));
+  gmSingleBtn.addEventListener('click', () => setGameMode('single', gmSingleBtn));
+  skipBtn.addEventListener('click', skipSingle);
+  singleCard.addEventListener('click', () => {
+    if (mode === 'demo' && gameMode === 'single') singleFound(performance.now());
+  });
+  cleanToggleBtn.addEventListener('click', () => setCleanUi(true));
+  cleanRestoreBtn.addEventListener('click', () => setCleanUi(false));
+  openRankBtn.addEventListener('click', openRankModal);
+  rankCloseBtn.addEventListener('click', closeRankModal);
+  nickSaveBtn.addEventListener('click', saveNickname);
+  nickInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); saveNickname(); } });
+
   // init UI from saved prefs
+  singleStats = loadSingleStats();
+  let savedGm = 'bingo';
+  try { savedGm = localStorage.getItem(LS_KEYS.gameMode) === 'single' ? 'single' : 'bingo'; } catch (e) {}
+  if (savedGm === 'single') setGameMode('single', gmSingleBtn);
+  else setGameMode('bingo', gmBingoBtn);
   syncEngUi();
   updateCustomUi();
+  refreshStartTotals();
+  initVisitorCount();
 })();
 </script>
 </body>
