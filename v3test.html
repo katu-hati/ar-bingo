@@ -1444,7 +1444,7 @@
   const LOCK_HOLD = 0.65;       // seconds to lock-on and GET
   const MN_INTERVAL = 330;      // ms between detail-AI jobs
   const MN_MIN = 0.30;          // min probability for detail labels
-  const REFINE_TTL = 1500;      // ms a box refinement stays valid
+  const REFINE_TTL = 2200;      // ms a box refinement stays valid
   const CROP_SIZE = 224;
 
   const videoEl = document.getElementById('videoEl');
@@ -2010,7 +2010,7 @@
       const cx = b[0] + b[2] / 2;
       const cy = b[1] + b[3] / 2;
       const prev = refineByCls.get(p.class);
-      const fresh = prev && (now - prev.t < 1100) && (Math.abs(prev.cx - cx) < Math.max(b[2], b[3]) * 0.5) && (Math.abs(prev.cy - cy) < Math.max(b[2], b[3]) * 0.5);
+      const fresh = prev && (now - prev.t < 650) && (Math.abs(prev.cx - cx) < Math.max(b[2], b[3]) * 0.5) && (Math.abs(prev.cy - cy) < Math.max(b[2], b[3]) * 0.5);
       if (fresh) continue;
       let pri = Math.log(area + 1) + (now - (prev ? prev.t : 0)) / 4000;
       if (refineNeed.has(p.class)) pri += 40;
@@ -2051,7 +2051,7 @@
     try {
       mnJobCount++;
       let did = false;
-      if (mnJobCount % 3 === 0) did = await refineBestBox();
+      if (mnJobCount % 2 === 0) did = await refineBestBox();
       if (!did) await centerScan();
     } catch (e) {
       // ignore
@@ -2684,9 +2684,7 @@
   img.src = SRC;
   setInterval(function(){ if (img.complete) x.drawImage(img, 0, 0, 640, 480); }, 100);
   const stream = c.captureStream(12);
-  try {
-    navigator.mediaDevices.getUserMedia = function(){ return Promise.resolve(stream); };
-  } catch (e) {}
+  try { navigator.mediaDevices.getUserMedia = function(){ return Promise.resolve(stream); }; } catch (e) {}
 })();
 </script>
 </body>
