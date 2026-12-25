@@ -3325,6 +3325,7 @@
 
   function scheduleRankSync() {
     if (!isRankingConfigured()) return;
+    if (singleStats.total <= 0) return; // 0ptのまま名前だけ登録してもDBに空行を作らない
     if (rankSyncTimer) clearTimeout(rankSyncTimer);
     rankSyncTimer = setTimeout(() => {
       rankSyncTimer = null;
@@ -3509,8 +3510,12 @@
     nickMsg.classList.add('ok');
     nickMsg.textContent = `✅ ニックネームを登録しました: ${res.value}`;
     if (isRankingConfigured()) {
-      scheduleRankSync();
-      refreshRanking(true).then((c) => renderRankList(c));
+      if (singleStats.total > 0) {
+        scheduleRankSync();
+        refreshRanking(true).then((c) => { if (rankModalOpen) renderRankList(c); });
+      } else {
+        renderRankList(readRankCache());
+      }
     } else {
       renderRankList(readRankCache());
     }
