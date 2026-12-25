@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>リアル探し物ビンゴ AR v2.1</title>
+<title>リアル探し物ビンゴ AR v3</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 <style>
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
@@ -165,6 +166,21 @@
     color: #f0f9ff;
   }
 
+  .eng-row .seg-btn.active {
+    background: rgba(192, 132, 252, 0.24);
+    border-color: rgba(192, 132, 252, 0.8);
+    color: #f3e8ff;
+  }
+
+  .toggle-desc {
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: #94a3b8;
+    max-width: 340px;
+    margin: -4px 0 10px;
+    min-height: 15px;
+  }
+
   #customPreviewNote {
     font-size: 11.5px;
     color: #e9d5ff;
@@ -236,10 +252,20 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 8px;
+    gap: 8px;
   }
   .picker-head h2 {
     margin: 0;
     font-size: 17px;
+  }
+  .picker-head-right {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .picker-shown {
+    font-size: 11px;
+    color: #94a3b8;
   }
   .picker-count {
     font-size: 13px;
@@ -247,12 +273,27 @@
     color: #34d399;
   }
 
+  #pickerSearch {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(15, 23, 42, 0.78);
+    color: #f8fafc;
+    font-size: 16px;
+    margin-bottom: 6px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  #pickerSearch::placeholder { color: #64748b; }
+
   .filter-bar {
     display: flex;
     gap: 5px;
     overflow-x: auto;
     padding-bottom: 6px;
     margin-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
   }
 
   .f-chip {
@@ -265,6 +306,7 @@
     background: rgba(30, 41, 59, 0.7);
     color: #cbd5e1;
     cursor: pointer;
+    white-space: nowrap;
   }
   .f-chip.active {
     background: rgba(56, 189, 248, 0.25);
@@ -279,6 +321,7 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
     padding-bottom: 10px;
+    -webkit-overflow-scrolling: touch;
   }
 
   .p-card {
@@ -289,6 +332,7 @@
     border: 1.5px solid rgba(255, 255, 255, 0.12);
     text-align: center;
     cursor: pointer;
+    min-height: 62px;
   }
   .p-card.selected {
     background: rgba(16, 185, 129, 0.28);
@@ -296,7 +340,14 @@
     box-shadow: 0 0 12px rgba(52, 211, 153, 0.35) inset;
   }
   .p-card .emoji { font-size: 20px; }
-  .p-card .label { font-size: 11px; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+  .p-card .label {
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 2px;
+    line-height: 1.2;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
   .p-card .rtag {
     position: absolute;
     top: 3px;
@@ -311,6 +362,15 @@
   .p-card .rtag.SR { color: var(--sr-col); }
   .p-card .rtag.SSR { color: var(--ssr-col); }
   .p-card .rtag.LR { color: var(--lr-col); }
+  .p-card .rtag.EN { color: #cbd5e1; }
+
+  .picker-more {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 11px;
+    color: #94a3b8;
+    padding: 8px 4px;
+  }
 
   .picker-foot {
     display: flex;
@@ -334,24 +394,31 @@
 
   .hud-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 6px;
     width: 100%;
+  }
+
+  .pill-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
   }
 
   #seenBar {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    max-height: 58px;
+    max-height: 80px;
     overflow: hidden;
   }
 
   .seen-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     padding: 3px 8px;
     border-radius: 999px;
     background: rgba(8, 13, 24, 0.82);
@@ -367,23 +434,35 @@
     background: rgba(6, 78, 59, 0.86);
     color: #ecfdf5;
   }
+  .sb {
+    display: inline-block;
+    font-size: 8.5px;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    margin-right: 1px;
+    letter-spacing: 0.01em;
+  }
+  .sb.coco { background: rgba(56, 189, 248, 0.26); color: #bae6fd; }
+  .sb.mn { background: rgba(192, 132, 252, 0.30); color: #f3e8ff; }
 
   .pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 5px 10px;
     border-radius: 999px;
     background: var(--glass);
     border: 1px solid var(--glass-border);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
   }
 
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ssr-col); }
   .dot.ready { background: #34d399; }
+  .dot.mn.ready { background: #38bdf8; }
   .dot.error { background: #f87171; }
 
   #toastBanner {
@@ -463,6 +542,7 @@
   .cell .rbadge.SR { color: var(--sr-col); }
   .cell .rbadge.SSR { color: var(--ssr-col); }
   .cell .rbadge.LR { color: var(--lr-col); }
+  .cell .rbadge.EN { color: #cbd5e1; }
 
   .cell .prog {
     position: absolute;
@@ -496,10 +576,13 @@
     box-shadow: 0 0 12px rgba(251, 191, 36, 0.45) inset;
   }
 
-  .action-bar { display: flex; gap: 6px; }
+  .action-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
 
   .mini-btn {
-    flex: 1;
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: var(--glass);
     color: #f8fafc;
@@ -510,11 +593,17 @@
     cursor: pointer;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    white-space: nowrap;
   }
   .mini-btn.active {
     border-color: rgba(56, 189, 248, 0.72);
     background: rgba(56, 189, 248, 0.22);
     color: #e0f2fe;
+  }
+  #engTogBtn.active {
+    border-color: rgba(192, 132, 252, 0.8);
+    background: rgba(192, 132, 252, 0.24);
+    color: #f3e8ff;
   }
 
   /* Clear modal */
@@ -568,10 +657,10 @@
 </div>
 
 <div id="startScreen">
-  <div class="badge">v2 · 全80種 高精度AI検知</div>
+  <div class="badge">v3 · 基本80種 ＋ 詳細AI 1,000種</div>
   <h1>リアル探し物ビンゴ</h1>
   <p class="sub">
-    AIボックス検知で全80種類の物体を判別！おうち/おそと・レアリティ（R/SR/SSR/LR）・カスタムお題対応！
+    2段AIで細かく判別！COCO-SSDの枠検知（📦）に加えて、MobileNetの詳細AI（🔍）がコップ→マグカップ、犬→ゴールデンレトリバー、車→スポーツカーまで見分けます。日本語お題は約590種！
   </p>
 
   <div class="rarity-legend">
@@ -592,6 +681,12 @@
     <button id="modeCustomBtn" class="seg-btn">✏️ カスタムお題</button>
   </div>
 
+  <div class="seg-row eng-row">
+    <button id="engOffBtn" class="seg-btn active">🇯🇵 英語ラベル OFF</button>
+    <button id="engOnBtn" class="seg-btn">🇬🇧 英語ラベル ON</button>
+  </div>
+  <div id="engDesc" class="toggle-desc"></div>
+
   <div id="customPreviewNote"></div>
 
   <div class="btn-stack">
@@ -602,7 +697,7 @@
 
   <p class="note">
     映像は端末内だけで解析され外部送信されません。<br>
-    ※AI（COCO-SSD）標準の全80種のみ対応。精度重視のmobilenet_v2モデルを優先読込します。
+    ※基本AI（COCO-SSD 80種）＋詳細AI（MobileNet v2・ImageNet 1,000種）。初回はモデルの読み込みに十数秒かかることがあります。
   </p>
 </div>
 
@@ -610,20 +705,15 @@
 <div id="pickerModal">
   <div class="picker-head">
     <h2>カスタムお題を選択</h2>
-    <span id="pickerCount" class="picker-count">0 / 9</span>
+    <div class="picker-head-right">
+      <span id="pickerShown" class="picker-shown">0件</span>
+      <span id="pickerCount" class="picker-count">0 / 9</span>
+    </div>
   </div>
-  <div class="filter-bar" id="pickerEnvFilter">
-    <button class="f-chip active" data-env="all">すべて(80)</button>
-    <button class="f-chip" data-env="home">🏠 部屋の中</button>
-    <button class="f-chip" data-env="out">🚶 外</button>
-  </div>
-  <div class="filter-bar" id="pickerRarityFilter">
-    <button class="f-chip active" data-r="all">全レア</button>
-    <button class="f-chip" data-r="R">R</button>
-    <button class="f-chip" data-r="SR">SR</button>
-    <button class="f-chip" data-r="SSR">SSR</button>
-    <button class="f-chip" data-r="LR">LR</button>
-  </div>
+  <input id="pickerSearch" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="🔎 なまえで検索（ひらがな・カタカナ・漢字・英語）">
+  <div class="filter-bar" id="pickerEnvFilter"></div>
+  <div class="filter-bar" id="pickerCatFilter"></div>
+  <div class="filter-bar" id="pickerRarityFilter"></div>
   <div id="pickerGrid"></div>
   <div class="picker-foot">
     <button id="pickerFillBtn" class="btn btn-ghost" style="flex:1;padding:11px 8px;">残りランダム補充</button>
@@ -633,9 +723,15 @@
 
 <div id="hudTop">
   <div class="hud-row">
-    <div class="pill">
-      <span id="aiDot" class="dot"></span>
-      <span id="aiStatus">AI読込中…</span>
+    <div class="pill-col">
+      <div class="pill">
+        <span id="aiDot" class="dot"></span>
+        <span id="aiStatus">基本AI読込中…</span>
+      </div>
+      <div class="pill">
+        <span id="mnDot" class="dot mn"></span>
+        <span id="mnStatus">詳細AI待機</span>
+      </div>
     </div>
     <div class="pill" id="statsPill">00:00 · 0/9 · 0pt</div>
   </div>
@@ -651,8 +747,9 @@
   </div>
   <div class="action-bar">
     <button id="boxTogBtn" class="mini-btn active">全ボックス</button>
-    <button id="shuffleBtn" class="mini-btn">引き直し</button>
+    <button id="engTogBtn" class="mini-btn">英語 OFF</button>
     <button id="soundBtn" class="mini-btn active">音 ON</button>
+    <button id="shuffleBtn" class="mini-btn">引き直し</button>
     <button id="toggleBoardBtn" class="mini-btn">隠す</button>
     <button id="backBtn" class="mini-btn">戻る</button>
   </div>
@@ -673,98 +770,668 @@
 (() => {
   'use strict';
 
-  // ALL 80 real COCO-SSD classes mapped accurately with Japanese name, emoji, environment, and rarity!
-  const CATALOG = [
-    // R (Common / easy)
-    { cls: 'person', label: '人', emoji: '🚶', env: 'both', r: 'R' },
-    { cls: 'cup', label: 'コップ', emoji: '☕', env: 'home', r: 'R' },
-    { cls: 'bottle', label: 'ボトル', emoji: '🧴', env: 'both', r: 'R' },
-    { cls: 'book', label: '本', emoji: '📕', env: 'home', r: 'R' },
-    { cls: 'chair', label: 'イス', emoji: '🪑', env: 'home', r: 'R' },
-    { cls: 'cell phone', label: 'スマホ', emoji: '📱', env: 'both', r: 'R' },
-    { cls: 'remote', label: 'リモコン', emoji: '📺', env: 'home', r: 'R' },
-    { cls: 'laptop', label: 'ノートPC', emoji: '💻', env: 'home', r: 'R' },
-    { cls: 'keyboard', label: 'キーボード', emoji: '⌨️', env: 'home', r: 'R' },
-    { cls: 'mouse', label: 'マウス', emoji: '🖱️', env: 'home', r: 'R' },
-    { cls: 'tv', label: 'モニター・TV', emoji: '🖥️', env: 'home', r: 'R' },
-    { cls: 'couch', label: 'ソファ', emoji: '🛋️', env: 'home', r: 'R' },
-    { cls: 'bed', label: 'ベッド', emoji: '🛏️', env: 'home', r: 'R' },
-    { cls: 'dining table', label: 'テーブル', emoji: '🍽️', env: 'home', r: 'R' },
-    { cls: 'car', label: '車', emoji: '🚗', env: 'out', r: 'R' },
-    { cls: 'bowl', label: 'ボウル・皿', emoji: '🥣', env: 'home', r: 'R' },
-    { cls: 'spoon', label: 'スプーン', emoji: '🥄', env: 'home', r: 'R' },
-    { cls: 'fork', label: 'フォーク', emoji: '🍴', env: 'home', r: 'R' },
-    { cls: 'backpack', label: 'リュック', emoji: '🎒', env: 'both', r: 'R' },
-    { cls: 'handbag', label: 'バッグ', emoji: '👜', env: 'both', r: 'R' },
+  // ===== Catalog =====
+  const CATS = [
+    {id: "animal", label: "いきもの", emoji: "🐾"},
+    {id: "food", label: "たべもの・のみもの", emoji: "🍔"},
+    {id: "vehicle", label: "のりもの", emoji: "🚗"},
+    {id: "home", label: "かぐ・くらし", emoji: "🛋️"},
+    {id: "kitchen", label: "キッチン・食器", emoji: "🍽️"},
+    {id: "gadget", label: "でんき・ガジェット", emoji: "🔌"},
+    {id: "stationery", label: "ぶんぼうぐ・ほん", emoji: "✏️"},
+    {id: "fashion", label: "ふく・こもの", emoji: "👕"},
+    {id: "hobby", label: "おもちゃ・がっき・スポーツ", emoji: "🎸"},
+    {id: "place", label: "たてもの・まち", emoji: "🏙️"},
+    {id: "nature", label: "しぜん", emoji: "🌿"},
+    {id: "tool", label: "どうぐ", emoji: "🛠️"},
+  ];
+  const CAT_META = {};
+  CATS.forEach((c) => { CAT_META[c.id] = c; });
 
-    // SR (Rare / moderate)
-    { cls: 'clock', label: '時計', emoji: '🕰️', env: 'home', r: 'SR' },
-    { cls: 'potted plant', label: '観葉植物', emoji: '🪴', env: 'both', r: 'SR' },
-    { cls: 'umbrella', label: '傘', emoji: '☂️', env: 'both', r: 'SR' },
-    { cls: 'bicycle', label: '自転車', emoji: '🚲', env: 'out', r: 'SR' },
-    { cls: 'motorcycle', label: 'バイク', emoji: '🏍️', env: 'out', r: 'SR' },
-    { cls: 'traffic light', label: '信号機', emoji: '🚦', env: 'out', r: 'SR' },
-    { cls: 'stop sign', label: '止まれ標識', emoji: '🛑', env: 'out', r: 'SR' },
-    { cls: 'bench', label: 'ベンチ', emoji: '🪑', env: 'out', r: 'SR' },
-    { cls: 'scissors', label: 'ハサミ', emoji: '✂️', env: 'home', r: 'SR' },
-    { cls: 'toothbrush', label: '歯ブラシ', emoji: '🪥', env: 'home', r: 'SR' },
-    { cls: 'knife', label: 'ナイフ・包丁', emoji: '🔪', env: 'home', r: 'SR' },
-    { cls: 'toilet', label: 'トイレ', emoji: '🚽', env: 'home', r: 'SR' },
-    { cls: 'sink', label: '洗面台・流し', emoji: '🚰', env: 'home', r: 'SR' },
-    { cls: 'banana', label: 'バナナ', emoji: '🍌', env: 'home', r: 'SR' },
-    { cls: 'apple', label: 'りんご', emoji: '🍎', env: 'home', r: 'SR' },
-    { cls: 'orange', label: 'オレンジ', emoji: '🍊', env: 'home', r: 'SR' },
-    { cls: 'cake', label: 'ケーキ', emoji: '🍰', env: 'home', r: 'SR' },
-    { cls: 'teddy bear', label: 'ぬいぐるみ', emoji: '🧸', env: 'home', r: 'SR' },
-    { cls: 'suitcase', label: 'スーツケース', emoji: '🧳', env: 'both', r: 'SR' },
-    { cls: 'tie', label: 'ネクタイ', emoji: '👔', env: 'home', r: 'SR' },
-    { cls: 'vase', label: '花瓶', emoji: '🏺', env: 'home', r: 'SR' },
-    { cls: 'wine glass', label: 'ワイングラス', emoji: '🍷', env: 'home', r: 'SR' },
-
-    // SSR (Super Rare / harder to spot)
-    { cls: 'dog', label: '犬', emoji: '🐶', env: 'both', r: 'SSR' },
-    { cls: 'cat', label: '猫', emoji: '🐱', env: 'both', r: 'SSR' },
-    { cls: 'bird', label: '鳥', emoji: '🐦', env: 'out', r: 'SSR' },
-    { cls: 'bus', label: 'バス', emoji: '🚌', env: 'out', r: 'SSR' },
-    { cls: 'truck', label: 'トラック', emoji: '🚚', env: 'out', r: 'SSR' },
-    { cls: 'fire hydrant', label: '消火栓', emoji: '🚒', env: 'out', r: 'SSR' },
-    { cls: 'microwave', label: '電子レンジ', emoji: '📻', env: 'home', r: 'SSR' },
-    { cls: 'oven', label: 'オーブン', emoji: '🔥', env: 'home', r: 'SSR' },
-    { cls: 'toaster', label: 'トースター', emoji: '🍞', env: 'home', r: 'SSR' },
-    { cls: 'refrigerator', label: '冷蔵庫', emoji: '🧊', env: 'home', r: 'SSR' },
-    { cls: 'hair drier', label: 'ドライヤー', emoji: '💨', env: 'home', r: 'SSR' },
-    { cls: 'sandwich', label: 'サンドイッチ', emoji: '🥪', env: 'home', r: 'SSR' },
-    { cls: 'hot dog', label: 'ホットドッグ', emoji: '🌭', env: 'home', r: 'SSR' },
-    { cls: 'pizza', label: 'ピザ', emoji: '🍕', env: 'home', r: 'SSR' },
-    { cls: 'donut', label: 'ドーナツ', emoji: '🍩', env: 'home', r: 'SSR' },
-    { cls: 'broccoli', label: 'ブロッコリー', emoji: '🥦', env: 'home', r: 'SSR' },
-    { cls: 'carrot', label: 'にんじん', emoji: '🥕', env: 'home', r: 'SSR' },
-    { cls: 'sports ball', label: 'ボール', emoji: '⚽', env: 'both', r: 'SSR' },
-    { cls: 'tennis racket', label: 'ラケット', emoji: '🎾', env: 'both', r: 'SSR' },
-    { cls: 'skateboard', label: 'スケボー', emoji: '🛹', env: 'out', r: 'SSR' },
-
-    // LR (Legend Rare / super rare!)
-    { cls: 'train', label: '電車', emoji: '🚃', env: 'out', r: 'LR' },
-    { cls: 'airplane', label: '飛行機', emoji: '✈️', env: 'out', r: 'LR' },
-    { cls: 'boat', label: '船', emoji: '⛵', env: 'out', r: 'LR' },
-    { cls: 'parking meter', label: '駐車メーター', emoji: '🅿️', env: 'out', r: 'LR' },
-    { cls: 'horse', label: '馬', emoji: '🐴', env: 'out', r: 'LR' },
-    { cls: 'sheep', label: '羊', emoji: '🐑', env: 'out', r: 'LR' },
-    { cls: 'cow', label: '牛', emoji: '🐮', env: 'out', r: 'LR' },
-    { cls: 'elephant', label: '象', emoji: '🐘', env: 'out', r: 'LR' },
-    { cls: 'bear', label: '熊', emoji: '🐻', env: 'out', r: 'LR' },
-    { cls: 'zebra', label: 'シマウマ', emoji: '🦓', env: 'out', r: 'LR' },
-    { cls: 'giraffe', label: 'キリン', emoji: '🦒', env: 'out', r: 'LR' },
-    { cls: 'frisbee', label: 'フリスビー', emoji: '🥏', env: 'out', r: 'LR' },
-    { cls: 'skis', label: 'スキー板', emoji: '🎿', env: 'out', r: 'LR' },
-    { cls: 'snowboard', label: 'スノボ', emoji: '🏂', env: 'out', r: 'LR' },
-    { cls: 'kite', label: '凧（たこ）', emoji: '🪁', env: 'out', r: 'LR' },
-    { cls: 'baseball bat', label: '野球バット', emoji: '⚾', env: 'both', r: 'LR' },
-    { cls: 'baseball glove', label: 'グローブ', emoji: '🧤', env: 'both', r: 'LR' },
-    { cls: 'surfboard', label: 'サーフボード', emoji: '🏄', env: 'out', r: 'LR' },
+  // COCO-SSD 80 classes (same labels as v2.1)
+  const COCO_RAW = [
+    {id: "person", cls: "person", src: 'coco', label: "人", kana: "にんげん ひと", emoji: "🚶", env: "both", r: "R", cat: "animal", also: []},
+    {id: "cup", cls: "cup", src: 'coco', label: "コップ", kana: "こっぷ", emoji: "☕", env: "home", r: "R", cat: "kitchen", also: []},
+    {id: "bottle", cls: "bottle", src: 'coco', label: "ボトル", kana: "ぼとる", emoji: "🧴", env: "both", r: "R", cat: "kitchen", also: []},
+    {id: "book", cls: "book", src: 'coco', label: "本", kana: "ほん", emoji: "📕", env: "home", r: "R", cat: "stationery", also: []},
+    {id: "chair", cls: "chair", src: 'coco', label: "イス", kana: "いす", emoji: "🪑", env: "home", r: "R", cat: "home", also: []},
+    {id: "cell phone", cls: "cell phone", src: 'coco', label: "スマホ", kana: "すまほ", emoji: "📱", env: "both", r: "R", cat: "gadget", also: []},
+    {id: "remote", cls: "remote", src: 'coco', label: "リモコン", kana: "りもこん", emoji: "📺", env: "home", r: "R", cat: "gadget", also: []},
+    {id: "laptop", cls: "laptop", src: 'coco', label: "ノートPC", kana: "のーとぱそこん", emoji: "💻", env: "home", r: "R", cat: "gadget", also: []},
+    {id: "keyboard", cls: "keyboard", src: 'coco', label: "キーボード", kana: "きーぼーど", emoji: "⌨️", env: "home", r: "R", cat: "gadget", also: []},
+    {id: "mouse", cls: "mouse", src: 'coco', label: "マウス", kana: "まうす", emoji: "🖱️", env: "home", r: "R", cat: "gadget", also: []},
+    {id: "tv", cls: "tv", src: 'coco', label: "モニター・TV", kana: "もにたー てれび", emoji: "🖥️", env: "home", r: "R", cat: "gadget", also: []},
+    {id: "couch", cls: "couch", src: 'coco', label: "ソファ", kana: "そふぁ", emoji: "🛋️", env: "home", r: "R", cat: "home", also: []},
+    {id: "bed", cls: "bed", src: 'coco', label: "ベッド", kana: "べっど", emoji: "🛏️", env: "home", r: "R", cat: "home", also: []},
+    {id: "dining table", cls: "dining table", src: 'coco', label: "テーブル", kana: "てーぶる", emoji: "🍽️", env: "home", r: "R", cat: "home", also: []},
+    {id: "car", cls: "car", src: 'coco', label: "車", kana: "くるま", emoji: "🚗", env: "out", r: "R", cat: "vehicle", also: []},
+    {id: "bowl", cls: "bowl", src: 'coco', label: "ボウル・皿", kana: "ぼうる さら", emoji: "🥣", env: "home", r: "R", cat: "kitchen", also: []},
+    {id: "spoon", cls: "spoon", src: 'coco', label: "スプーン", kana: "すぷーん", emoji: "🥄", env: "home", r: "R", cat: "kitchen", also: []},
+    {id: "fork", cls: "fork", src: 'coco', label: "フォーク", kana: "ふぉーく", emoji: "🍴", env: "home", r: "R", cat: "kitchen", also: []},
+    {id: "backpack", cls: "backpack", src: 'coco', label: "リュック", kana: "りゅっく りゅっくさっく", emoji: "🎒", env: "both", r: "R", cat: "fashion", also: []},
+    {id: "handbag", cls: "handbag", src: 'coco', label: "バッグ", kana: "ばっぐ はんどばっぐ", emoji: "👜", env: "both", r: "R", cat: "fashion", also: []},
+    {id: "clock", cls: "clock", src: 'coco', label: "時計", kana: "とけい", emoji: "🕰️", env: "home", r: "SR", cat: "home", also: []},
+    {id: "potted plant", cls: "potted plant", src: 'coco', label: "観葉植物", kana: "かんようしょくぶつ", emoji: "🪴", env: "both", r: "SR", cat: "nature", also: []},
+    {id: "umbrella", cls: "umbrella", src: 'coco', label: "傘", kana: "かさ", emoji: "☂️", env: "both", r: "SR", cat: "fashion", also: []},
+    {id: "bicycle", cls: "bicycle", src: 'coco', label: "自転車", kana: "じてんしゃ", emoji: "🚲", env: "out", r: "SR", cat: "vehicle", also: []},
+    {id: "motorcycle", cls: "motorcycle", src: 'coco', label: "バイク", kana: "ばいく", emoji: "🏍️", env: "out", r: "SR", cat: "vehicle", also: []},
+    {id: "traffic light", cls: "traffic light", src: 'coco', label: "信号機", kana: "しんごうき", emoji: "🚦", env: "out", r: "SR", cat: "place", also: []},
+    {id: "stop sign", cls: "stop sign", src: 'coco', label: "止まれ標識", kana: "とまれひょうしき", emoji: "🛑", env: "out", r: "SR", cat: "place", also: []},
+    {id: "bench", cls: "bench", src: 'coco', label: "ベンチ", kana: "べんち", emoji: "🪑", env: "out", r: "SR", cat: "place", also: []},
+    {id: "scissors", cls: "scissors", src: 'coco', label: "ハサミ", kana: "はさみ", emoji: "✂️", env: "home", r: "SR", cat: "stationery", also: []},
+    {id: "toothbrush", cls: "toothbrush", src: 'coco', label: "歯ブラシ", kana: "はぶらし", emoji: "🪥", env: "home", r: "SR", cat: "home", also: []},
+    {id: "knife", cls: "knife", src: 'coco', label: "ナイフ・包丁", kana: "ないふ ほうちょう", emoji: "🔪", env: "home", r: "SR", cat: "kitchen", also: []},
+    {id: "toilet", cls: "toilet", src: 'coco', label: "トイレ", kana: "といれ", emoji: "🚽", env: "home", r: "SR", cat: "home", also: []},
+    {id: "sink", cls: "sink", src: 'coco', label: "洗面台・流し", kana: "せんめんだい ながし", emoji: "🚰", env: "home", r: "SR", cat: "home", also: []},
+    {id: "banana", cls: "banana", src: 'coco', label: "バナナ", kana: "ばなな", emoji: "🍌", env: "home", r: "SR", cat: "food", also: []},
+    {id: "apple", cls: "apple", src: 'coco', label: "りんご", kana: "りんご", emoji: "🍎", env: "home", r: "SR", cat: "food", also: []},
+    {id: "orange", cls: "orange", src: 'coco', label: "オレンジ", kana: "おれんじ", emoji: "🍊", env: "home", r: "SR", cat: "food", also: []},
+    {id: "cake", cls: "cake", src: 'coco', label: "ケーキ", kana: "けーき", emoji: "🍰", env: "home", r: "SR", cat: "food", also: []},
+    {id: "teddy bear", cls: "teddy bear", src: 'coco', label: "ぬいぐるみ", kana: "ぬいぐるみ", emoji: "🧸", env: "home", r: "SR", cat: "hobby", also: []},
+    {id: "suitcase", cls: "suitcase", src: 'coco', label: "スーツケース", kana: "すーつけーす", emoji: "🧳", env: "both", r: "SR", cat: "fashion", also: []},
+    {id: "tie", cls: "tie", src: 'coco', label: "ネクタイ", kana: "ねくたい", emoji: "👔", env: "home", r: "SR", cat: "fashion", also: []},
+    {id: "vase", cls: "vase", src: 'coco', label: "花瓶", kana: "かびん", emoji: "🏺", env: "home", r: "SR", cat: "kitchen", also: []},
+    {id: "wine glass", cls: "wine glass", src: 'coco', label: "ワイングラス", kana: "わいんぐらす", emoji: "🍷", env: "home", r: "SR", cat: "kitchen", also: []},
+    {id: "dog", cls: "dog", src: 'coco', label: "犬", kana: "いぬ", emoji: "🐶", env: "both", r: "SSR", cat: "animal", also: []},
+    {id: "cat", cls: "cat", src: 'coco', label: "猫", kana: "ねこ", emoji: "🐱", env: "both", r: "SSR", cat: "animal", also: []},
+    {id: "bird", cls: "bird", src: 'coco', label: "鳥", kana: "とり", emoji: "🐦", env: "out", r: "SSR", cat: "animal", also: []},
+    {id: "bus", cls: "bus", src: 'coco', label: "バス", kana: "ばす", emoji: "🚌", env: "out", r: "SSR", cat: "vehicle", also: []},
+    {id: "truck", cls: "truck", src: 'coco', label: "トラック", kana: "とらっく", emoji: "🚚", env: "out", r: "SSR", cat: "vehicle", also: []},
+    {id: "fire hydrant", cls: "fire hydrant", src: 'coco', label: "消火栓", kana: "しょうかせん", emoji: "🚒", env: "out", r: "SSR", cat: "place", also: []},
+    {id: "microwave", cls: "microwave", src: 'coco', label: "電子レンジ", kana: "でんしれんじ", emoji: "📻", env: "home", r: "SSR", cat: "gadget", also: []},
+    {id: "oven", cls: "oven", src: 'coco', label: "オーブン", kana: "おーぶん", emoji: "🔥", env: "home", r: "SSR", cat: "gadget", also: []},
+    {id: "toaster", cls: "toaster", src: 'coco', label: "トースター", kana: "とーすたー", emoji: "🍞", env: "home", r: "SSR", cat: "gadget", also: []},
+    {id: "refrigerator", cls: "refrigerator", src: 'coco', label: "冷蔵庫", kana: "れいぞうこ", emoji: "🧊", env: "home", r: "SSR", cat: "gadget", also: []},
+    {id: "hair drier", cls: "hair drier", src: 'coco', label: "ドライヤー", kana: "どらいやー", emoji: "💨", env: "home", r: "SSR", cat: "gadget", also: []},
+    {id: "sandwich", cls: "sandwich", src: 'coco', label: "サンドイッチ", kana: "さんどいっち", emoji: "🥪", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "hot dog", cls: "hot dog", src: 'coco', label: "ホットドッグ", kana: "ほっとどっぐ", emoji: "🌭", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "pizza", cls: "pizza", src: 'coco', label: "ピザ", kana: "ぴざ", emoji: "🍕", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "donut", cls: "donut", src: 'coco', label: "ドーナツ", kana: "どーなつ", emoji: "🍩", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "broccoli", cls: "broccoli", src: 'coco', label: "ブロッコリー", kana: "ぶろっこりー", emoji: "🥦", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "carrot", cls: "carrot", src: 'coco', label: "にんじん", kana: "にんじん", emoji: "🥕", env: "home", r: "SSR", cat: "food", also: []},
+    {id: "sports ball", cls: "sports ball", src: 'coco', label: "ボール", kana: "ぼーる", emoji: "⚽", env: "both", r: "SSR", cat: "hobby", also: []},
+    {id: "tennis racket", cls: "tennis racket", src: 'coco', label: "ラケット", kana: "らけっと", emoji: "🎾", env: "both", r: "SSR", cat: "hobby", also: []},
+    {id: "skateboard", cls: "skateboard", src: 'coco', label: "スケボー", kana: "すけぼー すけーとぼーど", emoji: "🛹", env: "out", r: "SSR", cat: "hobby", also: []},
+    {id: "train", cls: "train", src: 'coco', label: "電車", kana: "でんしゃ", emoji: "🚃", env: "out", r: "LR", cat: "vehicle", also: []},
+    {id: "airplane", cls: "airplane", src: 'coco', label: "飛行機", kana: "ひこうき", emoji: "✈️", env: "out", r: "LR", cat: "vehicle", also: []},
+    {id: "boat", cls: "boat", src: 'coco', label: "船", kana: "ふね", emoji: "⛵", env: "out", r: "LR", cat: "vehicle", also: []},
+    {id: "parking meter", cls: "parking meter", src: 'coco', label: "駐車メーター", kana: "ちゅうしゃめーたー", emoji: "🅿️", env: "out", r: "LR", cat: "place", also: []},
+    {id: "horse", cls: "horse", src: 'coco', label: "馬", kana: "うま", emoji: "🐴", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "sheep", cls: "sheep", src: 'coco', label: "羊", kana: "ひつじ", emoji: "🐑", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "cow", cls: "cow", src: 'coco', label: "牛", kana: "うし", emoji: "🐮", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "elephant", cls: "elephant", src: 'coco', label: "象", kana: "ぞう", emoji: "🐘", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "bear", cls: "bear", src: 'coco', label: "熊", kana: "くま", emoji: "🐻", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "zebra", cls: "zebra", src: 'coco', label: "シマウマ", kana: "しまうま", emoji: "🦓", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "giraffe", cls: "giraffe", src: 'coco', label: "キリン", kana: "きりん", emoji: "🦒", env: "out", r: "LR", cat: "animal", also: []},
+    {id: "frisbee", cls: "frisbee", src: 'coco', label: "フリスビー", kana: "ふりすびー", emoji: "🥏", env: "out", r: "LR", cat: "hobby", also: []},
+    {id: "skis", cls: "skis", src: 'coco', label: "スキー板", kana: "すきーいた", emoji: "🎿", env: "out", r: "LR", cat: "hobby", also: []},
+    {id: "snowboard", cls: "snowboard", src: 'coco', label: "スノボ", kana: "すのぼ", emoji: "🏂", env: "out", r: "LR", cat: "hobby", also: []},
+    {id: "kite", cls: "kite", src: 'coco', label: "凧（たこ）", kana: "たこ", emoji: "🪁", env: "out", r: "LR", cat: "hobby", also: []},
+    {id: "baseball bat", cls: "baseball bat", src: 'coco', label: "野球バット", kana: "やきゅうばっと", emoji: "⚾", env: "both", r: "LR", cat: "hobby", also: []},
+    {id: "baseball glove", cls: "baseball glove", src: 'coco', label: "グローブ", kana: "ぐろーぶ", emoji: "🧤", env: "both", r: "LR", cat: "hobby", also: []},
+    {id: "surfboard", cls: "surfboard", src: 'coco', label: "サーフボード", kana: "さーふぼーど", emoji: "🏄", env: "out", r: "LR", cat: "hobby", also: []},
   ];
 
-  const BY_CLS = Object.fromEntries(CATALOG.map((it) => [it.cls, it]));
+  // ===== v3: MobileNet v2 (ImageNet 1,000 classes) detail catalog =====
+  // [rawClassNames, label, kana, emoji, env, rarity, category, alsoIds, pickable]
+  const MN_RAW = [
+    {raw: ["ladybug"], id: "mn301", label: "テントウムシ", kana: "てんとうむし", emoji: "🐞", env: "home", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["ant"], id: "mn310", label: "アリ", kana: "あり", emoji: "🐜", env: "home", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["bee"], id: "mn309", label: "ハチ", kana: "はち", emoji: "🐝", env: "both", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["cockroach"], id: "mn314", label: "ゴキブリ", kana: "ごきぶり", emoji: "🪳", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["mantis"], id: "mn315", label: "カマキリ", kana: "かまきり", emoji: "🦗", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["cicada"], id: "mn316", label: "セミ", kana: "せみ", emoji: "🦗", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["grasshopper"], id: "mn311", label: "バッタ", kana: "ばった", emoji: "🦗", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["cricket"], id: "mn312", label: "コオロギ", kana: "こおろぎ", emoji: "🦗", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["dragonfly"], id: "mn319", label: "トンボ", kana: "とんぼ", emoji: "🪰", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["fly"], id: "mn308", label: "ハエ", kana: "はえ", emoji: "🪰", env: "home", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["rhinoceros beetle"], id: "mn306", label: "カブトムシ", kana: "かぶとむし", emoji: "🪲", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["monarch"], id: "mn323", label: "オオカバマダラ", kana: "おおかばまだら", emoji: "🦋", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["cabbage butterfly"], id: "mn324", label: "モンシロチョウ", kana: "もんしろちょう", emoji: "🦋", env: "out", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["starfish"], id: "mn327", label: "ヒトデ", kana: "ひとで", emoji: "⭐", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["sea urchin"], id: "mn328", label: "ウニ", kana: "うに", emoji: "🌊", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["tarantula"], id: "mn76", label: "タランチュラ", kana: "たらんちゅら", emoji: "🕷️", env: "home", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["scorpion"], id: "mn71", label: "サソリ", kana: "さそり", emoji: "🦂", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["centipede"], id: "mn79", label: "ムカデ", kana: "むかで", emoji: "🐛", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["wolf spider"], id: "mn77", label: "クモ", kana: "くも", emoji: "🕷️", env: "both", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["snail"], id: "mn113", label: "カタツムリ", kana: "かたつむり", emoji: "🐌", env: "out", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["slug"], id: "mn114", label: "ナメクジ", kana: "なめくじ", emoji: "🐌", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["goldfish"], id: "mn1", label: "金魚", kana: "きんぎょ", emoji: "🐠", env: "home", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["great white shark"], id: "mn2", label: "ホオジロザメ", kana: "ほおじろざめ", emoji: "🦈", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["hammerhead"], id: "mn4", label: "シュモクザメ", kana: "しゅもくざめ", emoji: "🦈", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["stingray"], id: "mn6", label: "エイ", kana: "えい", emoji: "🐟", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["puffer"], id: "mn397", label: "ハリセンボン", kana: "はりせんぼん", emoji: "🐡", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["lionfish"], id: "mn396", label: "ミノカサゴ", kana: "みのかさご", emoji: "🐠", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["anemone fish"], id: "mn393", label: "カクレクマノミ", kana: "かくれくまのみ", emoji: "🐠", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["eel"], id: "mn390", label: "ウナギ", kana: "うなぎ", emoji: "🐟", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["sturgeon"], id: "mn394", label: "チョウザメ", kana: "ちょうざめ", emoji: "🐟", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["coho"], id: "mn391", label: "サケ", kana: "さけ", emoji: "🐟", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["jelly fish"], id: "mn107", label: "クラゲ", kana: "くらげ", emoji: "🪼", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["american lobster"], id: "mn122", label: "ロブスター", kana: "ろぶすたー", emoji: "🦞", env: "home", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["crayfish"], id: "mn124", label: "ザリガニ", kana: "ざりがに", emoji: "🦞", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["dungeness crab", "rock crab", "fiddler crab", "king crab"], id: "mn118", label: "カニ", kana: "かに", emoji: "🦀", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["hermit crab"], id: "mn125", label: "ヤドカリ", kana: "やどかり", emoji: "🐚", env: "home", r: "SR", cat: "animal", also: ["mn118"], pick: true},
+    {raw: ["king penguin"], id: "mn145", label: "ペンギン", kana: "ぺんぎん", emoji: "🐧", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["great grey owl"], id: "mn24", label: "フクロウ", kana: "ふくろう", emoji: "🦉", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["bald eagle"], id: "mn22", label: "ハクトウワシ", kana: "はくとうわし", emoji: "🦅", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["peacock"], id: "mn84", label: "クジャク", kana: "くじゃく", emoji: "🦚", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["flamingo"], id: "mn130", label: "フラミンゴ", kana: "ふらみんご", emoji: "🦩", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["black swan"], id: "mn100", label: "コクチョウ", kana: "こくちょう", emoji: "🦢", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["goose"], id: "mn99", label: "ガチョウ", kana: "がちょう", emoji: "🪿", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["drake"], id: "mn97", label: "カモ", kana: "かも", emoji: "🦆", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["ostrich"], id: "mn9", label: "ダチョウ", kana: "だちょう", emoji: "🐦", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["white stork"], id: "mn127", label: "コウノトリ", kana: "こうのとり", emoji: "🐦", env: "out", r: "SSR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["pelican"], id: "mn144", label: "ペリカン", kana: "ぺりかん", emoji: "🐦", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["hummingbird"], id: "mn94", label: "ハチドリ", kana: "はちどり", emoji: "🐦", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["macaw"], id: "mn88", label: "インコ", kana: "いんこ", emoji: "🦜", env: "home", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["sulphur-crested cockatoo"], id: "mn89", label: "オウム", kana: "おうむ", emoji: "🦜", env: "home", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["toucan"], id: "mn96", label: "オオハシ", kana: "おおはし", emoji: "🦜", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["hen"], id: "mn8", label: "ニワトリ", kana: "にわとり", emoji: "🐔", env: "out", r: "R", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["cock"], id: "mn7", label: "オンドリ", kana: "おんどり", emoji: "🐓", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["magpie"], id: "mn18", label: "カササギ", kana: "かささぎ", emoji: "🐦", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["jay"], id: "mn17", label: "カケス", kana: "かけす", emoji: "🐦", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["robin"], id: "mn15", label: "コマドリ", kana: "こまどり", emoji: "🐦", env: "out", r: "SR", cat: "animal", also: ["bird"], pick: true},
+    {raw: ["lion"], id: "mn291", label: "ライオン", kana: "らいおん", emoji: "🦁", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["tiger"], id: "mn292", label: "トラ", kana: "とら", emoji: "🐯", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["leopard"], id: "mn288", label: "ヒョウ", kana: "ひょう", emoji: "🐆", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["snow leopard"], id: "mn289", label: "ユキヒョウ", kana: "ゆきひょう", emoji: "🐆", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["jaguar"], id: "mn290", label: "ジャガー", kana: "じゃがー", emoji: "🐆", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["cheetah"], id: "mn293", label: "チーター", kana: "ちーたー", emoji: "🐆", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["timber wolf"], id: "mn269", label: "オオカミ", kana: "おおかみ", emoji: "🐺", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["red fox"], id: "mn277", label: "キツネ", kana: "きつね", emoji: "🦊", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["arctic fox"], id: "mn279", label: "ホッキョクギツネ", kana: "ほっきょくぎつね", emoji: "🦊", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["cougar"], id: "mn286", label: "ピューマ", kana: "ぴゅーま", emoji: "🐆", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["lynx"], id: "mn287", label: "オオヤマネコ", kana: "おおやまねこ", emoji: "🐈", env: "out", r: "LR", cat: "animal", also: ["cat"], pick: true},
+    {raw: ["brown bear"], id: "mn294", label: "ヒグマ", kana: "ひぐま", emoji: "🐻", env: "out", r: "SSR", cat: "animal", also: ["bear"], pick: true},
+    {raw: ["ice bear"], id: "mn296", label: "ホッキョクグマ", kana: "ほっきょくぐま", emoji: "🐻‍❄️", env: "out", r: "LR", cat: "animal", also: ["bear"], pick: true},
+    {raw: ["american black bear"], id: "mn295", label: "ツキノワグマ", kana: "つきのわぐま", emoji: "🐻", env: "out", r: "SSR", cat: "animal", also: ["bear"], pick: true},
+    {raw: ["giant panda"], id: "mn388", label: "パンダ", kana: "ぱんだ", emoji: "🐼", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["lesser panda"], id: "mn387", label: "レッサーパンダ", kana: "れっさーぱんだ", emoji: "🐼", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["gorilla"], id: "mn366", label: "ゴリラ", kana: "ごりら", emoji: "🦍", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["chimpanzee"], id: "mn367", label: "チンパンジー", kana: "ちんぱんじー", emoji: "🐵", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["orangutan"], id: "mn365", label: "オランウータン", kana: "おらんうーたん", emoji: "🦧", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["macaque"], id: "mn373", label: "サル", kana: "さる", emoji: "🐒", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["baboon"], id: "mn372", label: "ヒヒ", kana: "ひひ", emoji: "🐒", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["gibbon"], id: "mn368", label: "テナガザル", kana: "てながざる", emoji: "🐒", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["hippopotamus"], id: "mn344", label: "カバ", kana: "かば", emoji: "🦛", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["llama"], id: "mn355", label: "ラマ", kana: "らま", emoji: "🦙", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["arabian camel"], id: "mn354", label: "ラクダ", kana: "らくだ", emoji: "🐫", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["bison"], id: "mn347", label: "バイソン", kana: "ばいそん", emoji: "🦬", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["water buffalo"], id: "mn346", label: "スイギュウ", kana: "すいぎゅう", emoji: "🐃", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["wild boar"], id: "mn342", label: "イノシシ", kana: "いのしし", emoji: "🐗", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["hog"], id: "mn341", label: "ブタ", kana: "ぶた", emoji: "🐖", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["gazelle"], id: "mn353", label: "ガゼル", kana: "がぜる", emoji: "🦌", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["impala"], id: "mn352", label: "インパラ", kana: "いんぱら", emoji: "🦌", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["koala"], id: "mn105", label: "コアラ", kana: "こあら", emoji: "🐨", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["wallaby"], id: "mn104", label: "ワラビー", kana: "わらびー", emoji: "🦘", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["wombat"], id: "mn106", label: "ウォンバット", kana: "うぉんばっと", emoji: "🐾", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["meerkat"], id: "mn299", label: "ミーアキャット", kana: "みーあきゃっと", emoji: "🐾", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["otter"], id: "mn360", label: "カワウソ", kana: "かわうそ", emoji: "🦦", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["skunk"], id: "mn361", label: "スカンク", kana: "すかんく", emoji: "🦨", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["badger"], id: "mn362", label: "アナグマ", kana: "あなぐま", emoji: "🦡", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["armadillo"], id: "mn363", label: "アルマジロ", kana: "あるまじろ", emoji: "🐾", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["three-toed sloth"], id: "mn364", label: "ナマケモノ", kana: "なまけもの", emoji: "🦥", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["porcupine"], id: "mn334", label: "ヤマアラシ", kana: "やまあらし", emoji: "🦔", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["beaver"], id: "mn337", label: "ビーバー", kana: "びーばー", emoji: "🦫", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["hamster"], id: "mn333", label: "ハムスター", kana: "はむすたー", emoji: "🐹", env: "home", r: "R", cat: "animal", also: [], pick: true},
+    {raw: ["guinea pig"], id: "mn338", label: "モルモット", kana: "もるもっと", emoji: "🐹", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["angora"], id: "mn332", label: "アンゴラウサギ", kana: "あんごらうさぎ", emoji: "🐰", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["hare"], id: "mn331", label: "ノウサギ", kana: "のうさぎ", emoji: "🐇", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["wood rabbit"], id: "mn330", label: "ウサギ", kana: "うさぎ", emoji: "🐰", env: "out", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["sea lion"], id: "mn150", label: "アシカ", kana: "あしか", emoji: "🦭", env: "out", r: "SSR", cat: "animal", also: [], pick: true},
+    {raw: ["dugong"], id: "mn149", label: "ジュゴン", kana: "じゅごん", emoji: "🐋", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["killer whale"], id: "mn148", label: "シャチ", kana: "しゃち", emoji: "🐋", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["grey whale"], id: "mn147", label: "クジラ", kana: "くじら", emoji: "🐋", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["platypus"], id: "mn103", label: "カモノハシ", kana: "かものはし", emoji: "🦆", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["echidna"], id: "mn102", label: "ハリモグラ", kana: "はりもぐら", emoji: "🦔", env: "out", r: "LR", cat: "animal", also: [], pick: true},
+    {raw: ["triceratops"], id: "mn51", label: "トリケラトプス", kana: "とりけらとぷす", emoji: "🦕", env: "home", r: "SR", cat: "animal", also: [], pick: true},
+    {raw: ["indian elephant"], id: "mn385", label: "アジアゾウ", kana: "あじあぞう", emoji: "🐘", env: "out", r: "LR", cat: "animal", also: ["elephant"], pick: false},
+    {raw: ["african elephant"], id: "mn386", label: "アフリカゾウ", kana: "あふりかぞう", emoji: "🐘", env: "out", r: "LR", cat: "animal", also: ["elephant"], pick: false},
+    {raw: ["chihuahua"], id: "mn151", label: "チワワ", kana: "ちわわ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["japanese spaniel"], id: "mn152", label: "狆（チン）", kana: "ちん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["maltese dog"], id: "mn153", label: "マルチーズ", kana: "まるちーず", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["pekinese"], id: "mn154", label: "ペキニーズ", kana: "ぺきにーず", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["shih-tzu"], id: "mn155", label: "シーズー", kana: "しーずー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["papillon"], id: "mn157", label: "パピヨン", kana: "ぱぴよん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["basset"], id: "mn161", label: "バセットハウンド", kana: "ばせっと はうんど", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["beagle"], id: "mn162", label: "ビーグル", kana: "びーぐる", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["yorkshire terrier"], id: "mn187", label: "ヨークシャーテリア", kana: "よーくしゃーてりあ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["boston bull"], id: "mn195", label: "ボストンテリア", kana: "ぼすとんてりあ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["miniature schnauzer"], id: "mn196", label: "ミニチュアシュナウザー", kana: "みにちゅあしゅなうざー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["scotch terrier"], id: "mn199", label: "スコティッシュテリア", kana: "すこてぃっしゅてりあ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["west highland white terrier"], id: "mn203", label: "ホワイトテリア", kana: "ほわいとてりあ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["lhasa"], id: "mn204", label: "ラサアプソ", kana: "らさぷそ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["golden retriever"], id: "mn207", label: "ゴールデンレトリバー", kana: "ごーるでんれとりばー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["labrador retriever"], id: "mn208", label: "ラブラドールレトリバー", kana: "らぶらどーるれとりばー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["english setter"], id: "mn212", label: "イングリッシュセッター", kana: "いんぐりっしゅせったー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["irish setter"], id: "mn213", label: "アイリッシュセッター", kana: "あいりっしゅせったー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["cocker spaniel"], id: "mn219", label: "コッカースパニエル", kana: "こっかーすぱにえる", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["collie"], id: "mn231", label: "コリー", kana: "こりー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["border collie"], id: "mn232", label: "ボーダーコリー", kana: "ぼーだーこりー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["rottweiler"], id: "mn234", label: "ロットワイラー", kana: "ろっとわいらー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["german shepherd"], id: "mn235", label: "シェパード", kana: "しぇぱーど", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["doberman"], id: "mn236", label: "ドーベルマン", kana: "どーべるまん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["boxer"], id: "mn242", label: "ボクサー", kana: "ぼくさー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["tibetan mastiff"], id: "mn244", label: "チベットマスティフ", kana: "ちべっとますてぃふ", emoji: "🐕", env: "home", r: "SSR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["french bulldog"], id: "mn245", label: "フレンチブルドッグ", kana: "ふれんちぶるどっぐ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["great dane"], id: "mn246", label: "グレートデーン", kana: "ぐれーとでーん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["saint bernard"], id: "mn247", label: "セントバーナード", kana: "せんとばーなーど", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["eskimo dog"], id: "mn248", label: "ハスキー", kana: "はすきー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["siberian husky"], id: "mn250", label: "シベリアンハスキー", kana: "しべりあんはすきー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["dalmatian"], id: "mn251", label: "ダルメシアン", kana: "だるめしあん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["pug"], id: "mn254", label: "パグ", kana: "ぱぐ", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["newfoundland"], id: "mn256", label: "ニューファンドランド", kana: "にゅーふぁんどらんど", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["samoyed"], id: "mn258", label: "サモエド", kana: "さもえど", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["pomeranian"], id: "mn259", label: "ポメラニアン", kana: "ぽめらにあん", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["chow"], id: "mn260", label: "チャウチャウ", kana: "ちゃうちゃう", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["pembroke"], id: "mn263", label: "コーギー", kana: "こーぎー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["cardigan, cardigan welsh corgi"], id: "mn264", label: "カーディガンコーギー", kana: "かーでぃがんこーぎー", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["toy poodle"], id: "mn265", label: "トイプードル", kana: "といぷーどる", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["standard poodle"], id: "mn267", label: "スタンダードプードル", kana: "すたんだーどぷーどる", emoji: "🐕", env: "home", r: "SR", cat: "animal", also: ["dog"], pick: true},
+    {raw: ["tabby"], id: "mn281", label: "トラ猫", kana: "とらねこ", emoji: "🐈", env: "home", r: "SR", cat: "animal", also: ["cat"], pick: true},
+    {raw: ["persian cat"], id: "mn283", label: "ペルシャ猫", kana: "ぺるしゃねこ", emoji: "🐈", env: "home", r: "SR", cat: "animal", also: ["cat"], pick: true},
+    {raw: ["siamese cat"], id: "mn284", label: "シャム猫", kana: "しゃむねこ", emoji: "🐈", env: "home", r: "SR", cat: "animal", also: ["cat"], pick: true},
+    {raw: ["egyptian cat"], id: "mn285", label: "エジプト猫", kana: "えじぷとねこ", emoji: "🐈", env: "home", r: "SR", cat: "animal", also: ["cat"], pick: true},
+    {raw: ["ballplayer"], id: "mn981", label: "野球選手", kana: "やきゅうせんしゅ", emoji: "⚾", env: "out", r: "SR", cat: "hobby", also: ["person"], pick: true},
+    {raw: ["scuba diver"], id: "mn983", label: "ダイバー", kana: "だいばー", emoji: "🤿", env: "out", r: "SSR", cat: "hobby", also: ["person"], pick: true},
+    {raw: ["coffee mug"], id: "mn504", label: "マグカップ", kana: "まぐかっぷ", emoji: "☕", env: "home", r: "R", cat: "kitchen", also: ["cup"], pick: true},
+    {raw: ["cup"], id: "mn968", label: "カップ", kana: "かっぷ", emoji: "🥤", env: "home", r: "R", cat: "kitchen", also: ["cup"], pick: false},
+    {raw: ["coffeepot"], id: "mn505", label: "コーヒーポット", kana: "こーひーぽっと", emoji: "🫖", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["teapot"], id: "mn849", label: "ティーポット", kana: "てぃーぽっと", emoji: "🫖", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["espresso maker"], id: "mn550", label: "エスプレッソマシン", kana: "えすぷれっそましん", emoji: "☕", env: "home", r: "SSR", cat: "kitchen", also: [], pick: true},
+    {raw: ["espresso"], id: "mn967", label: "エスプレッソ", kana: "えすぷれっそ", emoji: "☕", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["red wine"], id: "mn966", label: "赤ワイン", kana: "あかわいん", emoji: "🍷", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["beer glass"], id: "mn441", label: "ビールグラス", kana: "びーるぐらす", emoji: "🍺", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["beer bottle"], id: "mn440", label: "ビール瓶", kana: "びーるびん", emoji: "🍾", env: "home", r: "SR", cat: "kitchen", also: ["bottle"], pick: true},
+    {raw: ["wine bottle"], id: "mn907", label: "ワインボトル", kana: "わいんぼとる", emoji: "🍾", env: "home", r: "SR", cat: "kitchen", also: ["bottle"], pick: true},
+    {raw: ["pop bottle"], id: "mn737", label: "ペットボトル", kana: "ぺっとぼとる", emoji: "🥤", env: "home", r: "R", cat: "kitchen", also: ["bottle"], pick: true},
+    {raw: ["water bottle"], id: "mn898", label: "水筒", kana: "すいとう", emoji: "🧴", env: "home", r: "R", cat: "kitchen", also: ["bottle"], pick: true},
+    {raw: ["pitcher"], id: "mn725", label: "ピッチャー", kana: "ぴっちゃー", emoji: "🫗", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["goblet"], id: "mn572", label: "ゴブレット", kana: "ごぶれっと", emoji: "🍷", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["milk can"], id: "mn653", label: "ミルク缶", kana: "みるくかん", emoji: "🥛", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["mixing bowl"], id: "mn659", label: "ボウル", kana: "ぼうる", emoji: "🥣", env: "home", r: "R", cat: "kitchen", also: ["bowl"], pick: true},
+    {raw: ["soup bowl"], id: "mn809", label: "スープ皿", kana: "すーぷさら", emoji: "🍲", env: "home", r: "SR", cat: "kitchen", also: ["bowl"], pick: true},
+    {raw: ["plate"], id: "mn923", label: "お皿", kana: "おさら", emoji: "🍽️", env: "home", r: "R", cat: "kitchen", also: ["bowl"], pick: true},
+    {raw: ["tray"], id: "mn868", label: "お盆", kana: "おぼん", emoji: "🍽️", env: "home", r: "R", cat: "kitchen", also: [], pick: true},
+    {raw: ["measuring cup"], id: "mn647", label: "計量カップ", kana: "けいりょうかっぷ", emoji: "🥛", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["frying pan"], id: "mn567", label: "フライパン", kana: "ふらいぱん", emoji: "🍳", env: "home", r: "R", cat: "kitchen", also: [], pick: true},
+    {raw: ["wok"], id: "mn909", label: "中華鍋", kana: "ちゅうかなべ", emoji: "🥘", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["dutch oven"], id: "mn544", label: "なべ", kana: "なべ", emoji: "🍲", env: "home", r: "R", cat: "kitchen", also: [], pick: true},
+    {raw: ["crock pot"], id: "mn521", label: "スロークッカー", kana: "すろーくっかー", emoji: "🍲", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["ladle"], id: "mn618", label: "お玉", kana: "おたま", emoji: "🥄", env: "home", r: "R", cat: "kitchen", also: [], pick: true},
+    {raw: ["spatula"], id: "mn813", label: "フライ返し", kana: "ふらいがえし", emoji: "🥄", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["wooden spoon"], id: "mn910", label: "木のスプーン", kana: "きのすぷーん", emoji: "🥄", env: "home", r: "R", cat: "kitchen", also: ["spoon"], pick: true},
+    {raw: ["strainer"], id: "mn828", label: "ざる", kana: "ざる", emoji: "🥣", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["can opener"], id: "mn473", label: "缶切り", kana: "かんきり", emoji: "🥫", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["corkscrew"], id: "mn512", label: "栓抜き", kana: "せんぬき", emoji: "🍾", env: "home", r: "SR", cat: "kitchen", also: [], pick: true},
+    {raw: ["pot"], id: "mn738", label: "植木鉢", kana: "うえきばち", emoji: "🪴", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["cheeseburger"], id: "mn933", label: "ハンバーガー", kana: "はんばーがー", emoji: "🍔", env: "out", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["pretzel"], id: "mn932", label: "プレッツェル", kana: "ぷれっつぇる", emoji: "🥨", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["bagel"], id: "mn931", label: "ベーグル", kana: "べーぐる", emoji: "🥯", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["french loaf"], id: "mn930", label: "フランスパン", kana: "ふらんすぱん", emoji: "🥖", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["ice cream"], id: "mn928", label: "アイスクリーム", kana: "あいすくりーむ", emoji: "🍦", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["ice lolly"], id: "mn929", label: "アイスキャンディー", kana: "あいすきゃんでぃー", emoji: "🍭", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["pizza"], id: "mn963", label: "ピザ", kana: "ぴざ", emoji: "🍕", env: "home", r: "R", cat: "food", also: ["pizza"], pick: false},
+    {raw: ["hotdog"], id: "mn934", label: "ホットドッグ", kana: "ほっとどっぐ", emoji: "🌭", env: "home", r: "R", cat: "food", also: ["hot dog"], pick: false},
+    {raw: ["broccoli"], id: "mn937", label: "ブロッコリー", kana: "ぶろっこりー", emoji: "🥦", env: "home", r: "R", cat: "food", also: ["broccoli"], pick: false},
+    {raw: ["banana"], id: "mn954", label: "バナナ", kana: "ばなな", emoji: "🍌", env: "home", r: "SR", cat: "food", also: ["banana"], pick: false},
+    {raw: ["orange"], id: "mn950", label: "オレンジ", kana: "おれんじ", emoji: "🍊", env: "home", r: "SR", cat: "food", also: ["orange"], pick: false},
+    {raw: ["granny smith"], id: "mn948", label: "青りんご", kana: "あおりんご", emoji: "🍏", env: "home", r: "SR", cat: "food", also: ["apple"], pick: true},
+    {raw: ["strawberry"], id: "mn949", label: "いちご", kana: "いちご", emoji: "🍓", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["lemon"], id: "mn951", label: "レモン", kana: "れもん", emoji: "🍋", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["pineapple"], id: "mn953", label: "パイナップル", kana: "ぱいなっぷる", emoji: "🍍", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["cucumber"], id: "mn943", label: "きゅうり", kana: "きゅうり", emoji: "🥒", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["bell pepper"], id: "mn945", label: "ピーマン", kana: "ぴーまん", emoji: "🫑", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["mushroom"], id: "mn947", label: "キノコ", kana: "きのこ", emoji: "🍄", env: "both", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["cauliflower"], id: "mn938", label: "カリフラワー", kana: "かりふらわー", emoji: "🥦", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["head cabbage"], id: "mn936", label: "キャベツ", kana: "きゃべつ", emoji: "🥬", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["zucchini"], id: "mn939", label: "ズッキーニ", kana: "ずっきーに", emoji: "🥒", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["butternut squash"], id: "mn942", label: "バターナッツかぼちゃ", kana: "ばたーなっつかぼちゃ", emoji: "🎃", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["acorn squash"], id: "mn941", label: "かぼちゃ", kana: "かぼちゃ", emoji: "🎃", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["artichoke"], id: "mn944", label: "アーティチョーク", kana: "あーてぃちょーく", emoji: "🌿", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["mashed potato"], id: "mn935", label: "マッシュポテト", kana: "まっしゅぽてと", emoji: "🥔", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["guacamole"], id: "mn924", label: "ワカモレ", kana: "わかもれ", emoji: "🥑", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["hot pot"], id: "mn926", label: "鍋料理", kana: "なべりょうり", emoji: "🍲", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["carbonara"], id: "mn959", label: "カルボナーラ", kana: "かるぼなーら", emoji: "🍝", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["meat loaf"], id: "mn962", label: "ミートローフ", kana: "みーとろーふ", emoji: "🍖", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["burrito"], id: "mn965", label: "ブリトー", kana: "ぶりとー", emoji: "🌯", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["potpie"], id: "mn964", label: "ポットパイ", kana: "ぽっとぱい", emoji: "🥧", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["chocolate sauce"], id: "mn960", label: "チョコソース", kana: "ちょこそーす", emoji: "🍫", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["trifle"], id: "mn927", label: "トライフル", kana: "とらいふる", emoji: "🍰", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["consomme"], id: "mn925", label: "コンソメスープ", kana: "こんそめすーぷ", emoji: "🍲", env: "home", r: "SR", cat: "food", also: [], pick: true},
+    {raw: ["corn"], id: "mn987", label: "とうもろこし", kana: "とうもろこし", emoji: "🌽", env: "home", r: "R", cat: "food", also: [], pick: true},
+    {raw: ["sports car"], id: "mn817", label: "スポーツカー", kana: "すぽーつかー", emoji: "🏎️", env: "out", r: "SSR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["racer"], id: "mn751", label: "レーシングカー", kana: "れーしんぐかー", emoji: "🏎️", env: "out", r: "SSR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["convertible"], id: "mn511", label: "オープンカー", kana: "おーぷんかー", emoji: "🚗", env: "out", r: "SR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["jeep"], id: "mn609", label: "ジープ", kana: "じーぷ", emoji: "🚙", env: "out", r: "SR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["limousine"], id: "mn627", label: "リムジン", kana: "りむじん", emoji: "🚘", env: "out", r: "SSR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["minivan"], id: "mn656", label: "ミニバン", kana: "みにばん", emoji: "🚐", env: "out", r: "R", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["pickup"], id: "mn717", label: "ピックアップトラック", kana: "ぴっくあっぷとらっく", emoji: "🛻", env: "out", r: "SR", cat: "vehicle", also: ["car", "truck"], pick: true},
+    {raw: ["beach wagon"], id: "mn436", label: "ステーションワゴン", kana: "すてーしょんわごん", emoji: "🚗", env: "out", r: "SR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["cab"], id: "mn468", label: "タクシー", kana: "たくしー", emoji: "🚕", env: "out", r: "R", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["model t"], id: "mn661", label: "クラシックカー", kana: "くらしっくかー", emoji: "🚗", env: "out", r: "SR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["police van"], id: "mn734", label: "パトカー", kana: "ぱとかー", emoji: "🚓", env: "out", r: "SR", cat: "vehicle", also: ["car"], pick: true},
+    {raw: ["moving van"], id: "mn675", label: "引っ越しトラック", kana: "ひっこしとらっく", emoji: "🚚", env: "out", r: "SR", cat: "vehicle", also: ["truck"], pick: true},
+    {raw: ["garbage truck"], id: "mn569", label: "ごみ収集車", kana: "ごみしゅうしゅうしゃ", emoji: "🚛", env: "out", r: "SR", cat: "vehicle", also: ["truck"], pick: true},
+    {raw: ["tow truck"], id: "mn864", label: "レッカー車", kana: "れっかーしゃ", emoji: "🚛", env: "out", r: "SR", cat: "vehicle", also: ["truck"], pick: true},
+    {raw: ["trailer truck"], id: "mn867", label: "トレーラートラック", kana: "とれーらーとらっく", emoji: "🚛", env: "out", r: "SR", cat: "vehicle", also: ["truck"], pick: true},
+    {raw: ["ambulance"], id: "mn407", label: "救急車", kana: "きゅうきゅうしゃ", emoji: "🚑", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["fire engine"], id: "mn555", label: "消防車", kana: "しょうぼうしゃ", emoji: "🚒", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["school bus"], id: "mn779", label: "スクールバス", kana: "すくーるばす", emoji: "🚌", env: "out", r: "SR", cat: "vehicle", also: ["bus"], pick: true},
+    {raw: ["minibus"], id: "mn654", label: "マイクロバス", kana: "まいくろばす", emoji: "🚌", env: "out", r: "SR", cat: "vehicle", also: ["bus"], pick: true},
+    {raw: ["trolleybus"], id: "mn874", label: "トロリーバス", kana: "とろりーばす", emoji: "🚌", env: "out", r: "SSR", cat: "vehicle", also: ["bus"], pick: true},
+    {raw: ["forklift"], id: "mn561", label: "フォークリフト", kana: "ふぉーくりふと", emoji: "🚜", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["tractor"], id: "mn866", label: "トラクター", kana: "とらくたー", emoji: "🚜", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["tricycle"], id: "mn870", label: "三輪車", kana: "さんりんしゃ", emoji: "🛺", env: "home", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["unicycle"], id: "mn880", label: "一輪車", kana: "いちりんしゃ", emoji: "🎪", env: "home", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["snowmobile"], id: "mn802", label: "スノーモービル", kana: "すのーもーびる", emoji: "🛷", env: "out", r: "SSR", cat: "vehicle", also: [], pick: true},
+    {raw: ["snowplow"], id: "mn803", label: "除雪車", kana: "じょせつしゃ", emoji: "🚜", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["harvester"], id: "mn595", label: "コンバイン", kana: "こんばいん", emoji: "🚜", env: "out", r: "SSR", cat: "vehicle", also: [], pick: true},
+    {raw: ["lawn mower"], id: "mn621", label: "芝刈り機", kana: "しばかりき", emoji: "🌱", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["tank"], id: "mn847", label: "戦車", kana: "せんしゃ", emoji: "🚜", env: "out", r: "LR", cat: "vehicle", also: [], pick: true},
+    {raw: ["warplane"], id: "mn895", label: "戦闘機", kana: "せんとうき", emoji: "✈️", env: "out", r: "LR", cat: "vehicle", also: ["airplane"], pick: true},
+    {raw: ["airliner"], id: "mn404", label: "旅客機", kana: "りょかくき", emoji: "✈️", env: "out", r: "LR", cat: "vehicle", also: ["airplane"], pick: true},
+    {raw: ["airship"], id: "mn405", label: "飛行船", kana: "ひこうせん", emoji: "🎈", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["space shuttle"], id: "mn812", label: "スペースシャトル", kana: "すぺーすしゃとる", emoji: "🚀", env: "out", r: "LR", cat: "vehicle", also: [], pick: true},
+    {raw: ["aircraft carrier"], id: "mn403", label: "空母", kana: "くうぼ", emoji: "🛳️", env: "out", r: "LR", cat: "vehicle", also: [], pick: true},
+    {raw: ["bullet train"], id: "mn466", label: "新幹線", kana: "しんかんせん", emoji: "🚄", env: "out", r: "LR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["electric locomotive"], id: "mn547", label: "電気機関車", kana: "でんききかんしゃ", emoji: "🚂", env: "out", r: "SR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["steam locomotive"], id: "mn820", label: "蒸気機関車", kana: "じょうききかんしゃ", emoji: "🚂", env: "out", r: "SR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["freight car"], id: "mn565", label: "貨車", kana: "かしゃ", emoji: "🚃", env: "out", r: "SR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["passenger car"], id: "mn705", label: "客車", kana: "きゃくしゃ", emoji: "🚃", env: "out", r: "SR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["streetcar"], id: "mn829", label: "路面電車", kana: "ろめんでんしゃ", emoji: "🚋", env: "out", r: "SR", cat: "vehicle", also: ["train"], pick: true},
+    {raw: ["bicycle-built-for-two"], id: "mn444", label: "タンデム自転車", kana: "たんでむじてんしゃ", emoji: "🚲", env: "out", r: "SR", cat: "vehicle", also: ["bicycle"], pick: true},
+    {raw: ["mountain bike"], id: "mn671", label: "マウンテンバイク", kana: "まうんてんばいく", emoji: "🚲", env: "out", r: "SR", cat: "vehicle", also: ["bicycle"], pick: true},
+    {raw: ["moped"], id: "mn665", label: "原付", kana: "げんつき", emoji: "🛵", env: "out", r: "SR", cat: "vehicle", also: ["motorcycle"], pick: true},
+    {raw: ["motor scooter"], id: "mn670", label: "スクーター", kana: "すくーたー", emoji: "🛵", env: "out", r: "SR", cat: "vehicle", also: ["motorcycle"], pick: true},
+    {raw: ["go-kart"], id: "mn573", label: "ゴーカート", kana: "ごーかーと", emoji: "🏎️", env: "out", r: "SR", cat: "vehicle", also: [], pick: true},
+    {raw: ["bobsled"], id: "mn450", label: "ボブスレー", kana: "ぼぶすれー", emoji: "🛷", env: "out", r: "SSR", cat: "vehicle", also: [], pick: true},
+    {raw: ["canoe"], id: "mn472", label: "カヌー", kana: "かぬー", emoji: "🛶", env: "out", r: "SR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["gondola"], id: "mn576", label: "ゴンドラ", kana: "ごんどら", emoji: "🚤", env: "out", r: "SSR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["speedboat"], id: "mn814", label: "モーターボート", kana: "もーたーぼーと", emoji: "🚤", env: "out", r: "SR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["schooner"], id: "mn780", label: "帆船", kana: "はんせん", emoji: "⛵", env: "out", r: "SSR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["liner"], id: "mn628", label: "客船", kana: "きゃくせん", emoji: "🛳️", env: "out", r: "LR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["lifeboat"], id: "mn625", label: "救命ボート", kana: "きゅうめいぼーと", emoji: "🚤", env: "out", r: "SR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["submarine"], id: "mn833", label: "潜水艦", kana: "せんすいかん", emoji: "🚢", env: "out", r: "LR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["yawl"], id: "mn914", label: "ヨット", kana: "よっと", emoji: "⛵", env: "out", r: "SR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["fireboat"], id: "mn554", label: "消防艇", kana: "しょうぼうてい", emoji: "🚒", env: "out", r: "SR", cat: "vehicle", also: ["boat"], pick: true},
+    {raw: ["analog clock"], id: "mn409", label: "アナログ時計", kana: "あなろぐとけい", emoji: "🕰️", env: "home", r: "R", cat: "home", also: ["clock"], pick: true},
+    {raw: ["wall clock"], id: "mn892", label: "掛け時計", kana: "かけどけい", emoji: "🕰️", env: "home", r: "R", cat: "home", also: ["clock"], pick: true},
+    {raw: ["digital clock"], id: "mn530", label: "デジタル時計", kana: "でじたるとけい", emoji: "⏰", env: "home", r: "R", cat: "home", also: ["clock"], pick: true},
+    {raw: ["digital watch"], id: "mn531", label: "腕時計", kana: "うでどけい", emoji: "⌚", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["stopwatch"], id: "mn826", label: "ストップウォッチ", kana: "すとっぷうぉっち", emoji: "⏱️", env: "home", r: "R", cat: "home", also: ["clock"], pick: true},
+    {raw: ["hourglass"], id: "mn604", label: "砂時計", kana: "すなどけい", emoji: "⏳", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["table lamp"], id: "mn846", label: "テーブルランプ", kana: "てーぶるらんぷ", emoji: "💡", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["lampshade"], id: "mn619", label: "ランプシェード", kana: "らんぷしぇーど", emoji: "💡", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["candle"], id: "mn470", label: "ろうそく", kana: "ろうそく", emoji: "🕯️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["space heater"], id: "mn811", label: "ヒーター", kana: "ひーたー", emoji: "🔥", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["electric fan"], id: "mn545", label: "扇風機", kana: "せんぷうき", emoji: "💨", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["radiator"], id: "mn753", label: "ラジエーター", kana: "らじえーたー", emoji: "🔥", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["vacuum"], id: "mn882", label: "掃除機", kana: "そうじき", emoji: "🧹", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["iron"], id: "mn606", label: "アイロン", kana: "あいろん", emoji: "🧺", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["sewing machine"], id: "mn786", label: "ミシン", kana: "みしん", emoji: "🧵", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["washer"], id: "mn897", label: "洗濯機", kana: "せんたくき", emoji: "🧺", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["dishwasher"], id: "mn534", label: "食器洗い機", kana: "しょっきあらいき", emoji: "🍽️", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["refrigerator"], id: "mn760", label: "冷蔵庫", kana: "れいぞうこ", emoji: "🧊", env: "home", r: "R", cat: "gadget", also: ["refrigerator"], pick: false},
+    {raw: ["microwave"], id: "mn651", label: "電子レンジ", kana: "でんしれんじ", emoji: "📻", env: "home", r: "R", cat: "gadget", also: ["microwave"], pick: false},
+    {raw: ["toaster"], id: "mn859", label: "トースター", kana: "とーすたー", emoji: "🍞", env: "home", r: "R", cat: "gadget", also: ["toaster"], pick: false},
+    {raw: ["stove"], id: "mn827", label: "コンロ", kana: "こんろ", emoji: "🍳", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["hand blower"], id: "mn589", label: "ドライヤー", kana: "どらいやー", emoji: "💨", env: "home", r: "R", cat: "gadget", also: ["hair drier"], pick: false},
+    {raw: ["rocking chair"], id: "mn765", label: "ゆりイス", kana: "ゆりいす", emoji: "🪑", env: "home", r: "SR", cat: "home", also: ["chair"], pick: true},
+    {raw: ["folding chair"], id: "mn559", label: "折りたたみイス", kana: "おりたたみいす", emoji: "🪑", env: "home", r: "R", cat: "home", also: ["chair"], pick: true},
+    {raw: ["barber chair"], id: "mn423", label: "理髪イス", kana: "りはついす", emoji: "💈", env: "home", r: "SSR", cat: "home", also: ["chair"], pick: true},
+    {raw: ["throne"], id: "mn857", label: "王座", kana: "おうざ", emoji: "👑", env: "home", r: "SSR", cat: "home", also: ["chair"], pick: true},
+    {raw: ["desk"], id: "mn526", label: "机", kana: "つくえ", emoji: "🪑", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["crib"], id: "mn520", label: "ベビーベッド", kana: "べびーべっど", emoji: "🛏️", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["cradle"], id: "mn516", label: "ゆりかご", kana: "ゆりかご", emoji: "🛏️", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["four-poster"], id: "mn564", label: "天蓋ベッド", kana: "てんがいべっど", emoji: "🛏️", env: "home", r: "SSR", cat: "home", also: ["bed"], pick: true},
+    {raw: ["bookcase"], id: "mn453", label: "本棚", kana: "ほんだな", emoji: "📚", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["chest"], id: "mn492", label: "チェスト", kana: "ちぇすと", emoji: "🗄️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["chiffonier"], id: "mn493", label: "整理ダンス", kana: "せいりだんす", emoji: "🗄️", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["china cabinet"], id: "mn495", label: "食器棚", kana: "しょっきだな", emoji: "🗄️", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["entertainment center"], id: "mn548", label: "テレビ台", kana: "てれびだい", emoji: "📺", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["home theater"], id: "mn598", label: "ホームシアター", kana: "ほーむしあたー", emoji: "🎬", env: "home", r: "SSR", cat: "home", also: [], pick: true},
+    {raw: ["studio couch"], id: "mn831", label: "ソファベッド", kana: "そふぁべっど", emoji: "🛋️", env: "home", r: "SR", cat: "home", also: ["couch"], pick: true},
+    {raw: ["wardrobe"], id: "mn894", label: "クローゼット", kana: "くろーぜっと", emoji: "🗄️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["pillow"], id: "mn721", label: "枕", kana: "まくら", emoji: "🛏️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["quilt"], id: "mn750", label: "ふとん", kana: "ふとん", emoji: "🛏️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["bath towel"], id: "mn434", label: "バスタオル", kana: "ばすたおる", emoji: "🧺", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["paper towel"], id: "mn700", label: "ペーパータオル", kana: "ぺーぱーたおる", emoji: "🧻", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["shower curtain"], id: "mn794", label: "シャワーカーテン", kana: "しゃわーかーてん", emoji: "🚿", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["shower cap"], id: "mn793", label: "シャワーキャップ", kana: "しゃわーきゃっぷ", emoji: "🚿", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["bathtub"], id: "mn435", label: "バスタブ", kana: "ばすたぶ", emoji: "🛁", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["washbasin"], id: "mn896", label: "洗面台", kana: "せんめんだい", emoji: "🚰", env: "home", r: "R", cat: "home", also: ["sink"], pick: false},
+    {raw: ["toilet seat"], id: "mn861", label: "トイレの便座", kana: "といれのべんざ", emoji: "🚽", env: "home", r: "R", cat: "home", also: ["toilet"], pick: false},
+    {raw: ["plunger"], id: "mn731", label: "ラバーカップ", kana: "らばーかっぷ", emoji: "🪠", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["soap dispenser"], id: "mn804", label: "ポンプボトル", kana: "ぽんぷぼとる", emoji: "🧴", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["toilet tissue"], id: "mn999", label: "トイレットペーパー", kana: "といれっとぺーぱー", emoji: "🧻", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["doormat"], id: "mn539", label: "玄関マット", kana: "げんかんまっと", emoji: "🚪", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["shoji"], id: "mn789", label: "障子", kana: "しょうじ", emoji: "🪟", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["sliding door"], id: "mn799", label: "引き戸", kana: "ひきど", emoji: "🚪", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["window screen"], id: "mn904", label: "網戸", kana: "あみど", emoji: "🪟", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["window shade"], id: "mn905", label: "ブラインド", kana: "ぶらいんど", emoji: "🪟", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["broom"], id: "mn462", label: "ほうき", kana: "ほうき", emoji: "🧹", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["swab"], id: "mn840", label: "モップ", kana: "もっぷ", emoji: "🧹", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["ashcan"], id: "mn412", label: "ゴミ箱", kana: "ごみばこ", emoji: "🗑️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["bucket"], id: "mn463", label: "バケツ", kana: "ばけつ", emoji: "🪣", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["dishrag"], id: "mn533", label: "ふきん", kana: "ふきん", emoji: "🧽", env: "home", r: "R", cat: "kitchen", also: [], pick: true},
+    {raw: ["barrel"], id: "mn427", label: "樽", kana: "たる", emoji: "🛢️", env: "out", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["piggy bank"], id: "mn719", label: "貯金箱", kana: "ちょきんばこ", emoji: "🐷", env: "home", r: "SR", cat: "home", also: [], pick: true},
+    {raw: ["safe"], id: "mn771", label: "金庫", kana: "きんこ", emoji: "🔐", env: "home", r: "SSR", cat: "home", also: [], pick: true},
+    {raw: ["plastic bag"], id: "mn728", label: "レジ袋", kana: "れじぶくろ", emoji: "🛍️", env: "home", r: "R", cat: "home", also: [], pick: true},
+    {raw: ["cannon"], id: "mn471", label: "大砲", kana: "たいほう", emoji: "💣", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["cellular telephone"], id: "mn487", label: "携帯電話", kana: "けいたいでんわ", emoji: "📱", env: "home", r: "R", cat: "gadget", also: ["cell phone"], pick: false},
+    {raw: ["dial telephone"], id: "mn528", label: "固定電話", kana: "こていでんわ", emoji: "☎️", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["pay-phone"], id: "mn707", label: "公衆電話", kana: "こうしゅうでんわ", emoji: "☎️", env: "out", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["laptop"], id: "mn620", label: "ノートパソコン", kana: "のーとぱそこん", emoji: "💻", env: "home", r: "R", cat: "gadget", also: ["laptop"], pick: false},
+    {raw: ["desktop computer"], id: "mn527", label: "デスクトップパソコン", kana: "ですくとっぷぱそこん", emoji: "🖥️", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["ipod"], id: "mn605", label: "iPod", kana: "あいぽっど", emoji: "🎵", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["monitor"], id: "mn664", label: "ディスプレイ", kana: "でぃすぷれい", emoji: "🖥️", env: "home", r: "R", cat: "gadget", also: ["tv"], pick: true},
+    {raw: ["television"], id: "mn851", label: "テレビ", kana: "てれび", emoji: "📺", env: "home", r: "R", cat: "gadget", also: ["tv"], pick: false},
+    {raw: ["computer keyboard"], id: "mn508", label: "キーボード", kana: "きーぼーど", emoji: "⌨️", env: "home", r: "R", cat: "gadget", also: ["keyboard"], pick: false},
+    {raw: ["mouse"], id: "mn673", label: "マウス", kana: "まうす", emoji: "🖱️", env: "home", r: "R", cat: "gadget", also: ["mouse"], pick: false},
+    {raw: ["remote control"], id: "mn761", label: "リモコン", kana: "りもこん", emoji: "📺", env: "home", r: "R", cat: "gadget", also: ["remote"], pick: false},
+    {raw: ["loudspeaker"], id: "mn632", label: "スピーカー", kana: "すぴーかー", emoji: "🔊", env: "home", r: "R", cat: "gadget", also: [], pick: true},
+    {raw: ["microphone"], id: "mn650", label: "マイク", kana: "まいく", emoji: "🎤", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["cassette player"], id: "mn482", label: "カセットプレーヤー", kana: "かせっとぷれーやー", emoji: "📼", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["cd player"], id: "mn485", label: "CDプレーヤー", kana: "しーでぃーぷれーやー", emoji: "💿", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["tape player"], id: "mn848", label: "テープレコーダー", kana: "てーぷれこーだー", emoji: "📼", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["radio"], id: "mn754", label: "ラジオ", kana: "らじお", emoji: "📻", env: "home", r: "R", cat: "gadget", also: [], pick: true},
+    {raw: ["modem"], id: "mn662", label: "モデム", kana: "もでむ", emoji: "📶", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["printer"], id: "mn742", label: "プリンター", kana: "ぷりんたー", emoji: "🖨️", env: "home", r: "R", cat: "gadget", also: [], pick: true},
+    {raw: ["photocopier"], id: "mn713", label: "コピー機", kana: "こぴーき", emoji: "🖨️", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["projector"], id: "mn745", label: "プロジェクター", kana: "ぷろじぇくたー", emoji: "📽️", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["cash machine"], id: "mn480", label: "ATM", kana: "えーてぃーえむ", emoji: "🏧", env: "out", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["joystick"], id: "mn613", label: "ジョイスティック", kana: "じょいすてぃっく", emoji: "🕹️", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["hard disc"], id: "mn592", label: "ハードディスク", kana: "はーどでぃすく", emoji: "💽", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["loupe"], id: "mn633", label: "ルーペ", kana: "るーぺ", emoji: "🔍", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["binoculars"], id: "mn447", label: "双眼鏡", kana: "そうがんきょう", emoji: "🔭", env: "out", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["power drill"], id: "mn740", label: "電動ドリル", kana: "でんどうどりる", emoji: "🔩", env: "home", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["reflex camera"], id: "mn759", label: "一眼レフカメラ", kana: "いちがんれふかめら", emoji: "📷", env: "home", r: "SR", cat: "gadget", also: ["mn:camera"], pick: true},
+    {raw: ["polaroid camera"], id: "mn732", label: "ポラロイドカメラ", kana: "ぽらろいどかめら", emoji: "📸", env: "home", r: "SR", cat: "gadget", also: ["mn:camera"], pick: true},
+    {raw: ["lens cap"], id: "mn622", label: "レンズキャップ", kana: "れんずきゃっぷ", emoji: "📷", env: "home", r: "R", cat: "gadget", also: [], pick: true},
+    {raw: ["tripod"], id: "mn872", label: "三脚", kana: "さんきゃく", emoji: "🎥", env: "home", r: "SR", cat: "gadget", also: [], pick: true},
+    {raw: ["fountain pen"], id: "mn563", label: "万年筆", kana: "まんねんひつ", emoji: "🖋️", env: "home", r: "SR", cat: "stationery", also: [], pick: true},
+    {raw: ["ballpoint"], id: "mn418", label: "ボールペン", kana: "ぼーるぺん", emoji: "🖊️", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["quill"], id: "mn749", label: "羽根ペン", kana: "はねぺん", emoji: "🪶", env: "home", r: "SR", cat: "stationery", also: [], pick: true},
+    {raw: ["pencil box"], id: "mn709", label: "筆箱", kana: "ふでばこ", emoji: "✏️", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["pencil sharpener"], id: "mn710", label: "鉛筆削り", kana: "えんぴつけずり", emoji: "✏️", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["rubber eraser"], id: "mn767", label: "消しゴム", kana: "けしごむ", emoji: "✏️", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["rule"], id: "mn769", label: "定規", kana: "じょうぎ", emoji: "📏", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["notebook"], id: "mn681", label: "ノートパソコン（ノート）", kana: "のーとぱそこん", emoji: "💻", env: "home", r: "R", cat: "gadget", also: ["laptop"], pick: false},
+    {raw: ["binder"], id: "mn446", label: "バインダー", kana: "ばいんだー", emoji: "📁", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["envelope"], id: "mn549", label: "封筒", kana: "ふうとう", emoji: "✉️", env: "home", r: "R", cat: "stationery", also: [], pick: true},
+    {raw: ["comic book"], id: "mn917", label: "漫画", kana: "まんが", emoji: "📚", env: "home", r: "R", cat: "stationery", also: ["book"], pick: true},
+    {raw: ["menu"], id: "mn922", label: "メニュー表", kana: "めにゅーひょう", emoji: "📋", env: "home", r: "SR", cat: "stationery", also: [], pick: true},
+    {raw: ["abacus"], id: "mn398", label: "そろばん", kana: "そろばん", emoji: "🧮", env: "home", r: "SR", cat: "stationery", also: [], pick: true},
+    {raw: ["crossword puzzle"], id: "mn918", label: "クロスワードパズル", kana: "くろすわーどぱずる", emoji: "🧩", env: "home", r: "SR", cat: "stationery", also: [], pick: true},
+    {raw: ["sunglasses", "sunglass"], id: "mn837", label: "サングラス", kana: "さんぐらす", emoji: "🕶️", env: "both", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["wallet"], id: "mn893", label: "財布", kana: "さいふ", emoji: "👛", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["purse"], id: "mn748", label: "ハンドバッグ", kana: "はんどばっぐ", emoji: "👜", env: "both", r: "SR", cat: "fashion", also: ["handbag"], pick: false},
+    {raw: ["backpack"], id: "mn414", label: "リュックサック", kana: "りゅっくさっく", emoji: "🎒", env: "both", r: "R", cat: "fashion", also: ["backpack"], pick: false},
+    {raw: ["jersey"], id: "mn610", label: "Tシャツ", kana: "てぃーしゃつ", emoji: "👕", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["sweatshirt"], id: "mn841", label: "スウェット", kana: "すうぇっと", emoji: "🧥", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["cardigan"], id: "mn474", label: "カーディガン", kana: "かーでぃがん", emoji: "🧥", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["trench coat"], id: "mn869", label: "トレンチコート", kana: "とれんちこーと", emoji: "🧥", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["fur coat"], id: "mn568", label: "毛皮のコート", kana: "けがわのこーと", emoji: "🧥", env: "home", r: "SSR", cat: "fashion", also: [], pick: true},
+    {raw: ["lab coat"], id: "mn617", label: "白衣", kana: "はくい", emoji: "🥼", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["suit"], id: "mn834", label: "スーツ", kana: "すーつ", emoji: "🤵", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["jean"], id: "mn608", label: "ジーンズ", kana: "じーんず", emoji: "👖", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["miniskirt"], id: "mn655", label: "ミニスカート", kana: "みにすかーと", emoji: "👗", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["gown"], id: "mn578", label: "ドレス", kana: "どれす", emoji: "👗", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["bikini"], id: "mn445", label: "ビキニ", kana: "びきに", emoji: "👙", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["sock"], id: "mn806", label: "靴下", kana: "くつした", emoji: "🧦", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["mitten"], id: "mn658", label: "ミトン", kana: "みとん", emoji: "🧤", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["cowboy boot"], id: "mn514", label: "ブーツ", kana: "ぶーつ", emoji: "🥾", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["loafer"], id: "mn630", label: "ローファー", kana: "ろーふぁー", emoji: "👞", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["sandal"], id: "mn774", label: "サンダル", kana: "さんだる", emoji: "👡", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["clog"], id: "mn502", label: "下駄", kana: "げた", emoji: "🩴", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["running shoe"], id: "mn770", label: "スニーカー", kana: "すにーかー", emoji: "👟", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["cowboy hat"], id: "mn515", label: "カウボーイハット", kana: "かうぼーいはっと", emoji: "🤠", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["sombrero"], id: "mn808", label: "ソンブレロ", kana: "そんぶれろ", emoji: "👒", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["crash helmet"], id: "mn518", label: "ヘルメット", kana: "へるめっと", emoji: "⛑️", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["bow tie"], id: "mn457", label: "蝶ネクタイ", kana: "ちょうねくたい", emoji: "🎀", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["necklace"], id: "mn679", label: "ネックレス", kana: "ねっくれす", emoji: "📿", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["lipstick"], id: "mn629", label: "口紅", kana: "くちべに", emoji: "💄", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["perfume"], id: "mn711", label: "香水", kana: "こうすい", emoji: "🧴", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["lotion"], id: "mn631", label: "ローション", kana: "ろーしょん", emoji: "🧴", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["hair slide"], id: "mn584", label: "ヘアピン", kana: "へあぴん", emoji: "💇", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["hair spray"], id: "mn585", label: "ヘアスプレー", kana: "へあすぷれー", emoji: "💇", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["wig"], id: "mn903", label: "かつら", kana: "かつら", emoji: "💇", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["safety pin"], id: "mn772", label: "安全ピン", kana: "あんぜんぴん", emoji: "🧷", env: "home", r: "R", cat: "fashion", also: [], pick: true},
+    {raw: ["bib"], id: "mn443", label: "よだれかけ", kana: "よだれかけ", emoji: "🍼", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["christmas stocking"], id: "mn496", label: "クリスマス靴下", kana: "くりすますくつした", emoji: "🧦", env: "home", r: "SR", cat: "fashion", also: [], pick: true},
+    {raw: ["kimono"], id: "mn614", label: "きもの", kana: "きもの", emoji: "👘", env: "home", r: "SSR", cat: "fashion", also: [], pick: true},
+    {raw: ["teddy"], id: "mn850", label: "ぬいぐるみ（テディベア）", kana: "ぬいぐるみ", emoji: "🧸", env: "home", r: "R", cat: "hobby", also: ["teddy bear"], pick: false},
+    {raw: ["acoustic guitar"], id: "mn402", label: "アコースティックギター", kana: "あこーすてぃっくぎたー", emoji: "🎸", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["electric guitar"], id: "mn546", label: "エレキギター", kana: "えれきぎたー", emoji: "🎸", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["violin"], id: "mn889", label: "バイオリン", kana: "ばいおりん", emoji: "🎻", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["cello"], id: "mn486", label: "チェロ", kana: "ちぇろ", emoji: "🎻", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["grand piano"], id: "mn579", label: "グランドピアノ", kana: "ぐらんどぴあの", emoji: "🎹", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["upright"], id: "mn881", label: "ピアノ", kana: "ぴあの", emoji: "🎹", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["flute"], id: "mn558", label: "フルート", kana: "ふるーと", emoji: "🪈", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["french horn"], id: "mn566", label: "ホルン", kana: "ほるん", emoji: "🎺", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["cornet"], id: "mn513", label: "トランペット", kana: "とらんぺっと", emoji: "🎺", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["trombone"], id: "mn875", label: "トロンボーン", kana: "とろんぼーん", emoji: "🎺", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["sax"], id: "mn776", label: "サックス", kana: "さっくす", emoji: "🎷", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["harmonica"], id: "mn593", label: "ハーモニカ", kana: "はーもにか", emoji: "🎵", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["harp"], id: "mn594", label: "ハープ", kana: "はーぷ", emoji: "🎵", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["drum"], id: "mn541", label: "太鼓・ドラム", kana: "たいこ", emoji: "🥁", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["banjo"], id: "mn420", label: "バンジョー", kana: "ばんじょー", emoji: "🪕", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["accordion"], id: "mn401", label: "アコーディオン", kana: "あこーでぃおん", emoji: "🪗", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["ocarina"], id: "mn684", label: "オカリナ", kana: "おかりな", emoji: "🎵", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["marimba"], id: "mn642", label: "木琴", kana: "もっきん", emoji: "🎹", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["maraca"], id: "mn641", label: "マラカス", kana: "まらかす", emoji: "🪇", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["soccer ball"], id: "mn805", label: "サッカーボール", kana: "さっかーぼーる", emoji: "⚽", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["basketball"], id: "mn430", label: "バスケットボール", kana: "ばすけっとぼーる", emoji: "🏀", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["baseball"], id: "mn429", label: "野球ボール", kana: "やきゅうぼーる", emoji: "⚾", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["tennis ball"], id: "mn852", label: "テニスボール", kana: "てにすぼーる", emoji: "🎾", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["golf ball"], id: "mn574", label: "ゴルフボール", kana: "ごるふぼーる", emoji: "⛳", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["ping-pong ball"], id: "mn722", label: "卓球のボール", kana: "たっきゅうのぼーる", emoji: "🏓", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["volleyball"], id: "mn890", label: "バレーボール", kana: "ばれーぼーる", emoji: "🏐", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["rugby ball"], id: "mn768", label: "ラグビーボール", kana: "らぐびーぼーる", emoji: "🏉", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["barbell"], id: "mn422", label: "バーベル", kana: "ばーべる", emoji: "🏋️", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["dumbbell"], id: "mn543", label: "ダンベル", kana: "だんべる", emoji: "🏋️", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["punching bag"], id: "mn747", label: "サンドバッグ", kana: "さんどばっぐ", emoji: "🥊", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["football helmet"], id: "mn560", label: "アメリカンフットボールのヘルメット", kana: "あめりかんふっとぼーるのへるめっと", emoji: "🏈", env: "home", r: "SSR", cat: "hobby", also: [], pick: true},
+    {raw: ["swing"], id: "mn843", label: "ブランコ", kana: "ぶらんこ", emoji: "🛝", env: "out", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["pinwheel"], id: "mn723", label: "風車", kana: "かざぐるま", emoji: "🎡", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["jigsaw puzzle"], id: "mn611", label: "ジグソーパズル", kana: "じぐそーぱずる", emoji: "🧩", env: "home", r: "SR", cat: "hobby", also: [], pick: true},
+    {raw: ["racket"], id: "mn752", label: "ラケット", kana: "らけっと", emoji: "🎾", env: "both", r: "SR", cat: "hobby", also: ["tennis racket"], pick: true},
+    {raw: ["ski"], id: "mn795", label: "スキー板", kana: "すきーいた", emoji: "🎿", env: "out", r: "SR", cat: "hobby", also: ["skis"], pick: false},
+    {raw: ["mousetrap"], id: "mn674", label: "ネズミ捕り", kana: "ねずみとり", emoji: "🪤", env: "home", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["padlock"], id: "mn695", label: "南京錠", kana: "なんきんじょう", emoji: "🔒", env: "home", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["hammer"], id: "mn587", label: "ハンマー", kana: "はんまー", emoji: "🔨", env: "home", r: "R", cat: "tool", also: [], pick: true},
+    {raw: ["hatchet"], id: "mn596", label: "手斧", kana: "ておの", emoji: "🪓", env: "out", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["shovel"], id: "mn792", label: "シャベル", kana: "しゃべる", emoji: "⛏️", env: "out", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["chain saw"], id: "mn491", label: "チェーンソー", kana: "ちぇーんそー", emoji: "🪚", env: "out", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["screwdriver"], id: "mn784", label: "ドライバー", kana: "どらいばー", emoji: "🪛", env: "home", r: "R", cat: "tool", also: [], pick: true},
+    {raw: ["screw"], id: "mn783", label: "ねじ", kana: "ねじ", emoji: "🔩", env: "home", r: "R", cat: "tool", also: [], pick: true},
+    {raw: ["nail"], id: "mn677", label: "くぎ", kana: "くぎ", emoji: "🔩", env: "home", r: "R", cat: "tool", also: [], pick: true},
+    {raw: ["plane"], id: "mn726", label: "かんな", kana: "かんな", emoji: "🪚", env: "home", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["carpenter\\'s kit"], id: "mn477", label: "工具箱", kana: "こうぐばこ", emoji: "🧰", env: "home", r: "SR", cat: "tool", also: [], pick: true},
+    {raw: ["vending machine"], id: "mn886", label: "自動販売機", kana: "じどうはんばいき", emoji: "🥤", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["mailbox"], id: "mn637", label: "郵便ポスト", kana: "ゆうびんぽすと", emoji: "📮", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["street sign"], id: "mn919", label: "道路標識", kana: "どうろひょうしき", emoji: "🪧", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["traffic light"], id: "mn920", label: "信号機", kana: "しんごうき", emoji: "🚦", env: "out", r: "R", cat: "place", also: ["traffic light"], pick: false},
+    {raw: ["manhole cover"], id: "mn640", label: "マンホールのふた", kana: "まんほーるのふた", emoji: "🕳️", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["park bench"], id: "mn703", label: "公園のベンチ", kana: "こうえんのべんち", emoji: "🪑", env: "out", r: "SR", cat: "place", also: ["bench"], pick: true},
+    {raw: ["chainlink fence"], id: "mn489", label: "金網フェンス", kana: "かなあみふぇんす", emoji: "🚧", env: "out", r: "R", cat: "place", also: [], pick: true},
+    {raw: ["picket fence"], id: "mn716", label: "木の柵", kana: "きのさく", emoji: "🚧", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["stone wall"], id: "mn825", label: "石垣", kana: "いしがき", emoji: "🧱", env: "out", r: "R", cat: "place", also: [], pick: true},
+    {raw: ["tile roof"], id: "mn858", label: "瓦屋根", kana: "かわらやね", emoji: "🏠", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["pole"], id: "mn733", label: "電柱・ポール", kana: "でんちゅう", emoji: "🪵", env: "out", r: "R", cat: "place", also: [], pick: true},
+    {raw: ["flagpole"], id: "mn557", label: "旗竿", kana: "はたざお", emoji: "🚩", env: "out", r: "R", cat: "place", also: [], pick: true},
+    {raw: ["shopping cart"], id: "mn791", label: "ショッピングカート", kana: "しょっぴんぐかーと", emoji: "🛒", env: "out", r: "R", cat: "place", also: [], pick: true},
+    {raw: ["shopping basket"], id: "mn790", label: "買い物かご", kana: "かいものかご", emoji: "🧺", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["castle"], id: "mn483", label: "お城", kana: "おしろ", emoji: "🏯", env: "out", r: "LR", cat: "place", also: [], pick: true},
+    {raw: ["church"], id: "mn497", label: "教会", kana: "きょうかい", emoji: "⛪", env: "out", r: "SSR", cat: "place", also: [], pick: true},
+    {raw: ["mosque"], id: "mn668", label: "モスク", kana: "もすく", emoji: "🕌", env: "out", r: "SSR", cat: "place", also: [], pick: true},
+    {raw: ["monastery"], id: "mn663", label: "修道院", kana: "しゅうどういん", emoji: "⛪", env: "out", r: "SSR", cat: "place", also: [], pick: true},
+    {raw: ["palace"], id: "mn698", label: "宮殿", kana: "きゅうでん", emoji: "🏰", env: "out", r: "LR", cat: "place", also: [], pick: true},
+    {raw: ["library"], id: "mn624", label: "図書館", kana: "としょかん", emoji: "📚", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["cinema"], id: "mn498", label: "映画館", kana: "えいがかん", emoji: "🎬", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["restaurant"], id: "mn762", label: "レストラン", kana: "れすとらん", emoji: "🍴", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["bakery"], id: "mn415", label: "パン屋", kana: "ぱんや", emoji: "🥐", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["barbershop"], id: "mn424", label: "床屋", kana: "とこや", emoji: "💈", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["bookshop"], id: "mn454", label: "本屋", kana: "ほんや", emoji: "📚", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["toyshop"], id: "mn865", label: "おもちゃ屋", kana: "おもちゃや", emoji: "🧸", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["grocery store"], id: "mn582", label: "スーパー", kana: "すーぱー", emoji: "🛒", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["butcher shop"], id: "mn467", label: "肉屋", kana: "にくや", emoji: "🥩", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["shoe shop"], id: "mn788", label: "靴屋", kana: "くつや", emoji: "👟", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["barn"], id: "mn425", label: "納屋", kana: "なや", emoji: "🏚️", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["greenhouse"], id: "mn580", label: "温室", kana: "おんしつ", emoji: "🌱", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["birdhouse"], id: "mn448", label: "巣箱", kana: "すばこ", emoji: "🐦", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["beacon"], id: "mn437", label: "灯台", kana: "とうだい", emoji: "🗼", env: "out", r: "LR", cat: "place", also: [], pick: true},
+    {raw: ["fountain"], id: "mn562", label: "噴水", kana: "ふんすい", emoji: "⛲", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["dam"], id: "mn525", label: "ダム", kana: "だむ", emoji: "🏞️", env: "out", r: "LR", cat: "place", also: [], pick: true},
+    {raw: ["pier"], id: "mn718", label: "桟橋", kana: "さんばし", emoji: "🌉", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["suspension bridge"], id: "mn839", label: "つり橋", kana: "つりばし", emoji: "🌉", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["steel arch bridge"], id: "mn821", label: "アーチ橋", kana: "あーちきょう", emoji: "🌉", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["viaduct"], id: "mn888", label: "高架橋", kana: "こうかきょう", emoji: "🌉", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["triumphal arch"], id: "mn873", label: "凱旋門", kana: "がいせんもん", emoji: "🏛️", env: "out", r: "SSR", cat: "place", also: [], pick: true},
+    {raw: ["obelisk"], id: "mn682", label: "オベリスク", kana: "おべりすく", emoji: "🗿", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["totem pole"], id: "mn863", label: "トーテムポール", kana: "とーてむぽーる", emoji: "🗿", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["water tower"], id: "mn900", label: "給水塔", kana: "きゅうすいとう", emoji: "🗼", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["thatch"], id: "mn853", label: "茅葺き屋根", kana: "かやぶきやね", emoji: "🏠", env: "out", r: "SR", cat: "place", also: [], pick: true},
+    {raw: ["alp"], id: "mn970", label: "高山", kana: "こうざん", emoji: "⛰️", env: "out", r: "SSR", cat: "nature", also: [], pick: true},
+    {raw: ["cliff"], id: "mn972", label: "崖", kana: "がけ", emoji: "🪨", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["coral reef"], id: "mn973", label: "サンゴ礁", kana: "さんごしょう", emoji: "🪸", env: "out", r: "LR", cat: "nature", also: [], pick: true},
+    {raw: ["geyser"], id: "mn974", label: "間欠泉", kana: "かんけつせん", emoji: "♨️", env: "out", r: "SSR", cat: "nature", also: [], pick: true},
+    {raw: ["lakeside"], id: "mn975", label: "湖", kana: "みずうみ", emoji: "🏞️", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["promontory"], id: "mn976", label: "岬", kana: "みさき", emoji: "🌅", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["sandbar"], id: "mn977", label: "砂州", kana: "さす", emoji: "🏖️", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["seashore"], id: "mn978", label: "海辺", kana: "うみべ", emoji: "🏖️", env: "out", r: "R", cat: "nature", also: [], pick: true},
+    {raw: ["valley"], id: "mn979", label: "谷", kana: "たに", emoji: "🏞️", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["volcano"], id: "mn980", label: "火山", kana: "かざん", emoji: "🌋", env: "out", r: "LR", cat: "nature", also: [], pick: true},
+    {raw: ["bubble"], id: "mn971", label: "シャボン玉", kana: "しゃぼんだま", emoji: "🫧", env: "both", r: "R", cat: "nature", also: [], pick: true},
+    {raw: ["spider web"], id: "mn815", label: "クモの巣", kana: "くものす", emoji: "🕸️", env: "both", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["honeycomb"], id: "mn599", label: "ハチの巣", kana: "はちのす", emoji: "🍯", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["hay"], id: "mn958", label: "干し草", kana: "ほしくさ", emoji: "🌾", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["acorn"], id: "mn988", label: "どんぐり", kana: "どんぐり", emoji: "🌰", env: "out", r: "R", cat: "nature", also: [], pick: true},
+    {raw: ["rapeseed"], id: "mn984", label: "菜の花", kana: "なのはな", emoji: "🌼", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+    {raw: ["daisy"], id: "mn985", label: "デイジー", kana: "でいじー", emoji: "🌼", env: "out", r: "SR", cat: "nature", also: [], pick: true},
+  ];
+  const MN_ABSTRACT = [
+    {id: "mn:camera", label: "カメラ", kana: "かめら", emoji: "📷", env: "both", r: "SR", cat: "gadget", also: [], pick: true},
+  ];
+  // all 1,000 ImageNet class labels (first synonym) for English fallback when 英語ラベル ON
+  const MN_ALL_NAMES = "tench|goldfish|great white shark|tiger shark|hammerhead|electric ray|stingray|cock|hen|ostrich|brambling|goldfinch|house finch|junco|indigo bunting|robin|bulbul|jay|magpie|chickadee|water ouzel|kite|bald eagle|vulture|great grey owl|European fire salamander|common newt|eft|spotted salamander|axolotl|bullfrog|tree frog|tailed frog|loggerhead|leatherback turtle|mud turtle|terrapin|box turtle|banded gecko|common iguana|American chameleon|whiptail|agama|frilled lizard|alligator lizard|Gila monster|green lizard|African chameleon|Komodo dragon|African crocodile|American alligator|triceratops|thunder snake|ringneck snake|hognose snake|green snake|king snake|garter snake|water snake|vine snake|night snake|boa constrictor|rock python|Indian cobra|green mamba|sea snake|horned viper|diamondback|sidewinder|trilobite|harvestman|scorpion|black and gold garden spider|barn spider|garden spider|black widow|tarantula|wolf spider|tick|centipede|black grouse|ptarmigan|ruffed grouse|prairie chicken|peacock|quail|partridge|African grey|macaw|sulphur-crested cockatoo|lorikeet|coucal|bee eater|hornbill|hummingbird|jacamar|toucan|drake|red-breasted merganser|goose|black swan|tusker|echidna|platypus|wallaby|koala|wombat|jelly fish|sea anemone|brain coral|flatworm|nematode|conch|snail|slug|sea slug|chiton|chambered nautilus|Dungeness crab|rock crab|fiddler crab|king crab|American lobster|spiny lobster|crayfish|hermit crab|isopod|white stork|black stork|spoonbill|flamingo|little blue heron|American egret|bittern|crane|limpkin|European gallinule|American coot|bustard|ruddy turnstone|red-backed sandpiper|redshank|dowitcher|oystercatcher|pelican|king penguin|albatross|grey whale|killer whale|dugong|sea lion|Chihuahua|Japanese spaniel|Maltese dog|Pekinese|Shih-Tzu|Blenheim spaniel|papillon|toy terrier|Rhodesian ridgeback|Afghan hound|basset|beagle|bloodhound|bluetick|black-and-tan coonhound|Walker hound|English foxhound|redbone|borzoi|Irish wolfhound|Italian greyhound|whippet|Ibizan hound|Norwegian elkhound|otterhound|Saluki|Scottish deerhound|Weimaraner|Staffordshire bullterrier|American Staffordshire terrier|Bedlington terrier|Border terrier|Kerry blue terrier|Irish terrier|Norfolk terrier|Norwich terrier|Yorkshire terrier|wire-haired fox terrier|Lakeland terrier|Sealyham terrier|Airedale|cairn|Australian terrier|Dandie Dinmont|Boston bull|miniature schnauzer|giant schnauzer|standard schnauzer|Scotch terrier|Tibetan terrier|silky terrier|soft-coated wheaten terrier|West Highland white terrier|Lhasa|flat-coated retriever|curly-coated retriever|golden retriever|Labrador retriever|Chesapeake Bay retriever|German short-haired pointer|vizsla|English setter|Irish setter|Gordon setter|Brittany spaniel|clumber|English springer|Welsh springer spaniel|cocker spaniel|Sussex spaniel|Irish water spaniel|kuvasz|schipperke|groenendael|malinois|briard|kelpie|komondor|Old English sheepdog|Shetland sheepdog|collie|Border collie|Bouvier des Flandres|Rottweiler|German shepherd|Doberman|miniature pinscher|Greater Swiss Mountain dog|Bernese mountain dog|Appenzeller|EntleBucher|boxer|bull mastiff|Tibetan mastiff|French bulldog|Great Dane|Saint Bernard|Eskimo dog|malamute|Siberian husky|dalmatian|affenpinscher|basenji|pug|Leonberg|Newfoundland|Great Pyrenees|Samoyed|Pomeranian|chow|keeshond|Brabancon griffon|Pembroke|Cardigan|toy poodle|miniature poodle|standard poodle|Mexican hairless|timber wolf|white wolf|red wolf|coyote|dingo|dhole|African hunting dog|hyena|red fox|kit fox|Arctic fox|grey fox|tabby|tiger cat|Persian cat|Siamese cat|Egyptian cat|cougar|lynx|leopard|snow leopard|jaguar|lion|tiger|cheetah|brown bear|American black bear|ice bear|sloth bear|mongoose|meerkat|tiger beetle|ladybug|ground beetle|long-horned beetle|leaf beetle|dung beetle|rhinoceros beetle|weevil|fly|bee|ant|grasshopper|cricket|walking stick|cockroach|mantis|cicada|leafhopper|lacewing|dragonfly|damselfly|admiral|ringlet|monarch|cabbage butterfly|sulphur butterfly|lycaenid|starfish|sea urchin|sea cucumber|wood rabbit|hare|Angora|hamster|porcupine|fox squirrel|marmot|beaver|guinea pig|sorrel|zebra|hog|wild boar|warthog|hippopotamus|ox|water buffalo|bison|ram|bighorn|ibex|hartebeest|impala|gazelle|Arabian camel|llama|weasel|mink|polecat|black-footed ferret|otter|skunk|badger|armadillo|three-toed sloth|orangutan|gorilla|chimpanzee|gibbon|siamang|guenon|patas|baboon|macaque|langur|colobus|proboscis monkey|marmoset|capuchin|howler monkey|titi|spider monkey|squirrel monkey|Madagascar cat|indri|Indian elephant|African elephant|lesser panda|giant panda|barracouta|eel|coho|rock beauty|anemone fish|sturgeon|gar|lionfish|puffer|abacus|abaya|academic gown|accordion|acoustic guitar|aircraft carrier|airliner|airship|altar|ambulance|amphibian|analog clock|apiary|apron|ashcan|assault rifle|backpack|bakery|balance beam|balloon|ballpoint|Band Aid|banjo|bannister|barbell|barber chair|barbershop|barn|barometer|barrel|barrow|baseball|basketball|bassinet|bassoon|bathing cap|bath towel|bathtub|beach wagon|beacon|beaker|bearskin|beer bottle|beer glass|bell cote|bib|bicycle-built-for-two|bikini|binder|binoculars|birdhouse|boathouse|bobsled|bolo tie|bonnet|bookcase|bookshop|bottlecap|bow|bow tie|brass|brassiere|breakwater|breastplate|broom|bucket|buckle|bulletproof vest|bullet train|butcher shop|cab|caldron|candle|cannon|canoe|can opener|cardigan|car mirror|carousel|carpenter\\'s kit|carton|car wheel|cash machine|cassette|cassette player|castle|catamaran|CD player|cello|cellular telephone|chain|chainlink fence|chain mail|chain saw|chest|chiffonier|chime|china cabinet|Christmas stocking|church|cinema|cleaver|cliff dwelling|cloak|clog|cocktail shaker|coffee mug|coffeepot|coil|combination lock|computer keyboard|confectionery|container ship|convertible|corkscrew|cornet|cowboy boot|cowboy hat|cradle|crane|crash helmet|crate|crib|Crock Pot|croquet ball|crutch|cuirass|dam|desk|desktop computer|dial telephone|diaper|digital clock|digital watch|dining table|dishrag|dishwasher|disk brake|dock|dogsled|dome|doormat|drilling platform|drum|drumstick|dumbbell|Dutch oven|electric fan|electric guitar|electric locomotive|entertainment center|envelope|espresso maker|face powder|feather boa|file|fireboat|fire engine|fire screen|flagpole|flute|folding chair|football helmet|forklift|fountain|fountain pen|four-poster|freight car|French horn|frying pan|fur coat|garbage truck|gasmask|gas pump|goblet|go-kart|golf ball|golfcart|gondola|gong|gown|grand piano|greenhouse|grille|grocery store|guillotine|hair slide|hair spray|half track|hammer|hamper|hand blower|hand-held computer|handkerchief|hard disc|harmonica|harp|harvester|hatchet|holster|home theater|honeycomb|hook|hoopskirt|horizontal bar|horse cart|hourglass|iPod|iron|jack-o\\'-lantern|jean|jeep|jersey|jigsaw puzzle|jinrikisha|joystick|kimono|knee pad|knot|lab coat|ladle|lampshade|laptop|lawn mower|lens cap|letter opener|library|lifeboat|lighter|limousine|liner|lipstick|Loafer|lotion|loudspeaker|loupe|lumbermill|magnetic compass|mailbag|mailbox|maillot|maillot|manhole cover|maraca|marimba|mask|matchstick|maypole|maze|measuring cup|medicine chest|megalith|microphone|microwave|military uniform|milk can|minibus|miniskirt|minivan|missile|mitten|mixing bowl|mobile home|Model T|modem|monastery|monitor|moped|mortar|mortarboard|mosque|mosquito net|motor scooter|mountain bike|mountain tent|mouse|mousetrap|moving van|muzzle|nail|neck brace|necklace|nipple|notebook|obelisk|oboe|ocarina|odometer|oil filter|organ|oscilloscope|overskirt|oxcart|oxygen mask|packet|paddle|paddlewheel|padlock|paintbrush|pajama|palace|panpipe|paper towel|parachute|parallel bars|park bench|parking meter|passenger car|patio|pay-phone|pedestal|pencil box|pencil sharpener|perfume|Petri dish|photocopier|pick|pickelhaube|picket fence|pickup|pier|piggy bank|pill bottle|pillow|ping-pong ball|pinwheel|pirate|pitcher|plane|planetarium|plastic bag|plate rack|plow|plunger|Polaroid camera|pole|police van|poncho|pool table|pop bottle|pot|potter\\'s wheel|power drill|prayer rug|printer|prison|projectile|projector|puck|punching bag|purse|quill|quilt|racer|racket|radiator|radio|radio telescope|rain barrel|recreational vehicle|reel|reflex camera|refrigerator|remote control|restaurant|revolver|rifle|rocking chair|rotisserie|rubber eraser|rugby ball|rule|running shoe|safe|safety pin|saltshaker|sandal|sarong|sax|scabbard|scale|school bus|schooner|scoreboard|screen|screw|screwdriver|seat belt|sewing machine|shield|shoe shop|shoji|shopping basket|shopping cart|shovel|shower cap|shower curtain|ski|ski mask|sleeping bag|slide rule|sliding door|slot|snorkel|snowmobile|snowplow|soap dispenser|soccer ball|sock|solar dish|sombrero|soup bowl|space bar|space heater|space shuttle|spatula|speedboat|spider web|spindle|sports car|spotlight|stage|steam locomotive|steel arch bridge|steel drum|stethoscope|stole|stone wall|stopwatch|stove|strainer|streetcar|stretcher|studio couch|stupa|submarine|suit|sundial|sunglass|sunglasses|sunscreen|suspension bridge|swab|sweatshirt|swimming trunks|swing|switch|syringe|table lamp|tank|tape player|teapot|teddy|television|tennis ball|thatch|theater curtain|thimble|thresher|throne|tile roof|toaster|tobacco shop|toilet seat|torch|totem pole|tow truck|toyshop|tractor|trailer truck|tray|trench coat|tricycle|trimaran|tripod|triumphal arch|trolleybus|trombone|tub|turnstile|typewriter keyboard|umbrella|unicycle|upright|vacuum|vase|vault|velvet|vending machine|vestment|viaduct|violin|volleyball|waffle iron|wall clock|wallet|wardrobe|warplane|washbasin|washer|water bottle|water jug|water tower|whiskey jug|whistle|wig|window screen|window shade|Windsor tie|wine bottle|wing|wok|wooden spoon|wool|worm fence|wreck|yawl|yurt|web site|comic book|crossword puzzle|street sign|traffic light|book jacket|menu|plate|guacamole|consomme|hot pot|trifle|ice cream|ice lolly|French loaf|bagel|pretzel|cheeseburger|hotdog|mashed potato|head cabbage|broccoli|cauliflower|zucchini|spaghetti squash|acorn squash|butternut squash|cucumber|artichoke|bell pepper|cardoon|mushroom|Granny Smith|strawberry|orange|lemon|fig|pineapple|banana|jackfruit|custard apple|pomegranate|hay|carbonara|chocolate sauce|dough|meat loaf|pizza|potpie|burrito|red wine|espresso|cup|eggnog|alp|bubble|cliff|coral reef|geyser|lakeside|promontory|sandbar|seashore|valley|volcano|ballplayer|groom|scuba diver|rapeseed|daisy|yellow lady\\'s slipper|corn|acorn|hip|buckeye|coral fungus|agaric|gyromitra|stinkhorn|earthstar|hen-of-the-woods|bolete|ear|toilet tissue".split('|');
+
+  const COCO_CATALOG = COCO_RAW.map((e) => Object.assign({ src: 'coco' }, e));
+  const MN_CATALOG = MN_RAW.map((e) => Object.assign({ src: 'mobilenet' }, e))
+    .concat(MN_ABSTRACT.map((e) => Object.assign({ src: 'mobilenet' }, e)));
+  const ALL_CATALOG = COCO_CATALOG.concat(MN_CATALOG);
+  const BY_ID = {};
+  ALL_CATALOG.forEach((e) => { BY_ID[e.id] = e; });
+  const BY_CLS = {};
+  COCO_CATALOG.forEach((e) => { BY_CLS[e.cls] = e; });
+  const RAW_TO_ID = {};
+  MN_RAW.forEach((e) => { (e.raw || []).forEach((r) => { RAW_TO_ID[r] = e.id; }); });
+  const BASE_PICKABLE = ALL_CATALOG.filter((e) => e.src === 'coco' || e.pick !== false);
+  const ENG_BY_ID = {};
+  let engOnlyCache = null;
+
   const RARITY_COL = { R: '#38bdf8', SR: '#c084fc', SSR: '#fbbf24', LR: '#ff3b81' };
   const RARITY_PTS = { R: 100, SR: 300, SSR: 700, LR: 1500 };
 
@@ -773,6 +1440,12 @@
     [0,3,6],[1,4,7],[2,5,8],
     [0,4,8],[2,4,6],
   ];
+
+  const LOCK_HOLD = 0.65;       // seconds to lock-on and GET
+  const MN_INTERVAL = 330;      // ms between detail-AI jobs
+  const MN_MIN = 0.30;          // min probability for detail labels
+  const REFINE_TTL = 1500;      // ms a box refinement stays valid
+  const CROP_SIZE = 224;
 
   const videoEl = document.getElementById('videoEl');
   const canvas = document.getElementById('fxCanvas');
@@ -783,6 +1456,9 @@
   const envOutBtn = document.getElementById('envOutBtn');
   const modeRandBtn = document.getElementById('modeRandBtn');
   const modeCustomBtn = document.getElementById('modeCustomBtn');
+  const engOffBtn = document.getElementById('engOffBtn');
+  const engOnBtn = document.getElementById('engOnBtn');
+  const engDesc = document.getElementById('engDesc');
   const customPreviewNote = document.getElementById('customPreviewNote');
   const openPickerBtn = document.getElementById('openPickerBtn');
   const startCamBtn = document.getElementById('startCamBtn');
@@ -790,6 +1466,11 @@
 
   const pickerModal = document.getElementById('pickerModal');
   const pickerCount = document.getElementById('pickerCount');
+  const pickerShown = document.getElementById('pickerShown');
+  const pickerSearch = document.getElementById('pickerSearch');
+  const pickerEnvFilter = document.getElementById('pickerEnvFilter');
+  const pickerCatFilter = document.getElementById('pickerCatFilter');
+  const pickerRarityFilter = document.getElementById('pickerRarityFilter');
   const pickerGrid = document.getElementById('pickerGrid');
   const pickerFillBtn = document.getElementById('pickerFillBtn');
   const pickerDoneBtn = document.getElementById('pickerDoneBtn');
@@ -798,6 +1479,8 @@
   const seenBar = document.getElementById('seenBar');
   const aiDot = document.getElementById('aiDot');
   const aiStatus = document.getElementById('aiStatus');
+  const mnDot = document.getElementById('mnDot');
+  const mnStatus = document.getElementById('mnStatus');
   const statsPill = document.getElementById('statsPill');
   const toastBanner = document.getElementById('toastBanner');
   const errorBanner = document.getElementById('errorBanner');
@@ -805,6 +1488,7 @@
   const boardWrap = document.getElementById('boardWrap');
   const boardGrid = document.getElementById('boardGrid');
   const boxTogBtn = document.getElementById('boxTogBtn');
+  const engTogBtn = document.getElementById('engTogBtn');
   const shuffleBtn = document.getElementById('shuffleBtn');
   const soundBtn = document.getElementById('soundBtn');
   const toggleBoardBtn = document.getElementById('toggleBoardBtn');
@@ -836,9 +1520,13 @@
   // Settings state
   let envMode = 'all'; // 'all' | 'home' | 'out'
   let boardMode = 'random'; // 'random' | 'custom'
-  let customSelected = []; // array of cls strings (max 9)
+  let customSelected = []; // ids (max 9)
   let pickerEnv = 'all';
   let pickerR = 'all';
+  let pickerCat = 'all';
+  let pickerQuery = '';
+  let engOn = false;
+  try { engOn = localStorage.getItem('arbingo_eng_on') === '1'; } catch (e) {}
 
   // Game state
   let mode = null; // 'camera' | 'demo'
@@ -847,10 +1535,21 @@
   let rafId = null;
   let cocoModel = null;
   let aiReady = false;
-  let aiLoading = false;
+  let aiStarted = false;
   let aiBusy = false;
   let lastAi = 0;
   let latestPreds = [];
+  let mnModel = null;
+  let mnReady = false;
+  let mnLoading = false;
+  let mnBusy = false;
+  let mnJobCount = 0;
+  let lastMnTick = 0;
+  let refineByCls = new Map(); // coco cls -> {entry, prob, t, cx, cy}
+  let refineNeed = new Set();  // COCO classes that can refine into an unfound board target
+  let centerHist = [];         // [{t, info, prob}] last few center scans
+  let cropCanvas = null;
+  let cropCtx = null;
   let board = [];
   let score = 0;
   let completedLines = 0;
@@ -862,7 +1561,13 @@
   let soundOn = true;
   let audioCtx = null;
   let toastTimer = null;
+  let lastSeenHtml = '';
+  let lastSeenAt = 0;
   const confetti = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
 
   function ensureAudio() {
     if (!soundOn) return;
@@ -938,10 +1643,17 @@
     if (state === 'error') aiDot.classList.add('error');
   }
 
+  function setMnStatus(text, state) {
+    mnStatus.textContent = text;
+    mnDot.classList.remove('ready', 'error');
+    if (state === 'ready') mnDot.classList.add('ready');
+    if (state === 'error') mnDot.classList.add('error');
+  }
+
   function getPoolByEnv(env) {
-    if (env === 'home') return CATALOG.filter((it) => it.env === 'home' || it.env === 'both');
-    if (env === 'out') return CATALOG.filter((it) => it.env === 'out' || it.env === 'both');
-    return CATALOG.slice();
+    if (env === 'home') return BASE_PICKABLE.filter((it) => it.env === 'home' || it.env === 'both');
+    if (env === 'out') return BASE_PICKABLE.filter((it) => it.env === 'out' || it.env === 'both');
+    return BASE_PICKABLE.slice();
   }
 
   function shuffleArr(arr) {
@@ -962,35 +1674,46 @@
       LR: shuffleArr(pool.filter((x) => x.r === 'LR')),
     };
     const picked = [];
-    // Nice fun mix: 4 R, 3 SR, 1 SSR, 1 LR (fill remainder if a pool is smaller)
     picked.push(...byR.R.slice(0, 4));
     picked.push(...byR.SR.slice(0, 3));
     picked.push(...byR.SSR.slice(0, 1));
     picked.push(...byR.LR.slice(0, 1));
-    const used = new Set(picked.map((x) => x.cls));
-    const rest = shuffleArr(pool.filter((x) => !used.has(x.cls)));
+    const used = new Set(picked.map((x) => x.id));
+    const rest = shuffleArr(pool.filter((x) => !used.has(x.id)));
     while (picked.length < 9 && rest.length > 0) picked.push(rest.pop());
     return shuffleArr(picked).slice(0, 9);
   }
 
+  function computeRefineNeed() {
+    refineNeed = new Set();
+    for (const c of board) {
+      if (c.found) continue;
+      if (c.src === 'mobilenet') {
+        const al = c.also || [];
+        for (const a of al) { if (BY_CLS[a]) refineNeed.add(a); }
+      }
+    }
+  }
+
   function pickBoard() {
     let chosen = [];
-    if (boardMode === 'custom' && customSelected.length === 9) {
-      chosen = customSelected.map((cls) => BY_CLS[cls]).filter(Boolean);
-    } else if (boardMode === 'custom' && customSelected.length > 0) {
-      chosen = customSelected.map((cls) => BY_CLS[cls]).filter(Boolean);
-      const used = new Set(chosen.map((x) => x.cls));
-      const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.cls)));
+    if (boardMode === 'custom' && customSelected.length > 0) {
+      chosen = customSelected.map((id) => getEntryById(id)).filter(Boolean);
+      const used = new Set(chosen.map((x) => x.id));
+      const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.id)));
       while (chosen.length < 9 && fill.length > 0) chosen.push(fill.pop());
     } else {
       chosen = buildBalancedRandom9();
     }
-    board = chosen.map((item) => ({ ...item, found: false, prog: 0, inLine: false }));
+    board = chosen.map((item) => Object.assign({}, item, { found: false, prog: 0, inLine: false }));
     score = 0;
     completedLines = 0;
     hadReach = false;
     shownFirstBingo = false;
     startTime = performance.now();
+    refineByCls = new Map();
+    centerHist = [];
+    computeRefineNeed();
     renderBoard();
   }
 
@@ -999,11 +1722,12 @@
     board.forEach((cell, idx) => {
       const el = document.createElement('div');
       el.className = 'cell' + (cell.found ? ' found' : '') + (cell.inLine ? ' bingo-line' : '');
+      const rtag = cell.isEnglishOnly ? 'EN' : cell.r;
       el.innerHTML = `
-        <span class="rbadge ${cell.r}">${cell.r}</span>
+        <span class="rbadge ${rtag}">${rtag}</span>
         <div class="emoji">${cell.emoji}</div>
-        <div class="name">${cell.label}</div>
-        <div class="prog" style="width:${Math.round(cell.prog * 100)}%;background:${RARITY_COL[cell.r]}"></div>
+        <div class="name">${esc(cell.label)}</div>
+        <div class="prog" style="width:${Math.round(cell.prog * 100)}%;background:${RARITY_COL[cell.r] || '#34d399'}"></div>
       `;
       if (mode === 'demo' && !cell.found) {
         el.style.cursor = 'pointer';
@@ -1057,40 +1781,78 @@
       winStats.innerHTML = `パーフェクト！ ${formatElapsed()}<br>スコア <strong>${score.toLocaleString()} pt</strong>`;
       setTimeout(() => winModal.classList.add('open'), 450);
     }
+    computeRefineNeed();
     renderBoard();
   }
 
-  // Higher-accuracy model first, fallback to lite
-  async function loadAi() {
-    if (aiReady || aiLoading) return;
-    aiLoading = true;
-    setStatus('高精度AI読込中…', 'loading');
+  // ===== AI loading =====
+  function loadAi() {
+    if (aiStarted) return;
+    aiStarted = true;
+    loadCocoAi();
+    loadDetailAi();
+  }
+
+  async function loadCocoAi() {
+    if (aiReady) return;
+    setStatus('基本AI読込中…', 'loading');
     let waited = 0;
     while (typeof window.cocoSsd === 'undefined' && waited < 7000) {
       await new Promise((r) => setTimeout(r, 200));
       waited += 200;
     }
     if (typeof window.cocoSsd === 'undefined') {
-      aiLoading = false;
-      setStatus('AI読込不可', 'error');
+      setStatus('基本AI読込不可', 'error');
       return;
     }
     try {
       cocoModel = await window.cocoSsd.load({ base: 'mobilenet_v2' });
       aiReady = true;
-      aiLoading = false;
-      setStatus('高精度AI稼働中(80種)', 'ready');
+      setStatus('基本AI ON(80種)', 'ready');
     } catch (e) {
       try {
         cocoModel = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
         aiReady = true;
-        aiLoading = false;
-        setStatus('軽量AI稼働中(80種)', 'ready');
+        setStatus('基本AI ON(軽量80種)', 'ready');
       } catch (err2) {
-        aiLoading = false;
-        setStatus('AI読込失敗', 'error');
+        setStatus('基本AI読込失敗', 'error');
       }
     }
+  }
+
+  async function loadDetailAi() {
+    if (mnReady || mnLoading) return;
+    mnLoading = true;
+    setMnStatus('詳細AI読込中…', 'loading');
+    let waited = 0;
+    while (typeof window.mobilenet === 'undefined' && waited < 8000) {
+      await new Promise((r) => setTimeout(r, 200));
+      waited += 200;
+    }
+    if (typeof window.mobilenet === 'undefined') {
+      mnLoading = false;
+      setMnStatus('詳細AIなし(COCOのみ)', 'error');
+      return;
+    }
+    // Working TFJS SavedModel URLs (tfhub.dev redirects were retired in 2026)
+    const urls = [
+      'https://storage.googleapis.com/tfjs-models/savedmodel/mobilenet_v2_1.0_224/model.json',
+      'https://storage.googleapis.com/tfjs-models/savedmodel/mobilenet_v1_1.0_224/model.json',
+    ];
+    for (const url of urls) {
+      try {
+        const m = await window.mobilenet.load({ version: 2, alpha: 1.0, modelUrl: url, inputRange: [0, 1] });
+        mnModel = m;
+        mnReady = true;
+        mnLoading = false;
+        setMnStatus('詳細AI ON(1,000種)', 'ready');
+        return;
+      } catch (e) {
+        // try next url
+      }
+    }
+    mnLoading = false;
+    setMnStatus('詳細AIなし(COCOのみ)', 'error');
   }
 
   function getCoverTransform(sw, sh) {
@@ -1114,8 +1876,193 @@
     }
   }
 
-  function drawBox(x, y, w, h, item, conf, isTarget, prog) {
-    const col = isTarget ? '#34d399' : RARITY_COL[item.r];
+  // ===== Detail AI (MobileNet) =====
+  function ensureCropCanvas() {
+    if (!cropCanvas) {
+      cropCanvas = document.createElement('canvas');
+      cropCanvas.width = CROP_SIZE;
+      cropCanvas.height = CROP_SIZE;
+      cropCtx = cropCanvas.getContext('2d');
+    }
+  }
+
+  function mnLookup(className) {
+    if (!className) return null;
+    const full = String(className).toLowerCase().trim();
+    const id1 = RAW_TO_ID[full];
+    if (id1) return BY_ID[id1];
+    const first = full.split(',')[0].trim();
+    const id2 = RAW_TO_ID[first];
+    if (id2) return BY_ID[id2];
+    return null;
+  }
+
+  function compatMn(className) {
+    const dict = mnLookup(className);
+    if (dict) return dict;
+    const first = String(className).split(',')[0].trim();
+    return {
+      id: 'en:' + first.toLowerCase(),
+      src: 'english',
+      label: first,
+      kana: '',
+      emoji: '🔍',
+      r: null,
+      cat: 'english',
+      env: 'both',
+      also: [],
+      pick: true,
+      isEnglishOnly: true,
+    };
+  }
+
+  function pickMnResult(results) {
+    if (!results || !results.length) return null;
+    if (engOn) {
+      const r = results[0];
+      if (!r || r.probability < MN_MIN) return null;
+      return { info: compatMn(r.className), prob: r.probability };
+    }
+    for (const r of results) {
+      const info = mnLookup(r.className);
+      if (info) {
+        if (r.probability >= MN_MIN) return { info, prob: r.probability };
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function getRefineForPred(p, now) {
+    const r = refineByCls.get(p.class);
+    if (!r || now - r.t > REFINE_TTL || !r.entry) return null;
+    const b = p.bbox;
+    const cx = b[0] + b[2] / 2;
+    const cy = b[1] + b[3] / 2;
+    const dist = Math.sqrt((cx - r.cx) * (cx - r.cx) + (cy - r.cy) * (cy - r.cy));
+    if (dist > Math.max(b[2], b[3]) * 0.6) return null;
+    if (r.entry.isEnglishOnly && !engOn) return null;
+    return r;
+  }
+
+  function getReticleRect() {
+    const size = Math.min(viewW, viewH) * 0.46;
+    const cx = viewW * 0.5;
+    const cy = viewH * 0.38;
+    return { x: cx - size / 2, y: cy - size / 2, w: size, h: size };
+  }
+
+  async function centerScan() {
+    if (!mnModel || videoEl.readyState < 2) return;
+    const sw = videoEl.videoWidth;
+    const sh = videoEl.videoHeight;
+    if (!sw || !sh) return;
+    const tr = getCoverTransform(sw, sh);
+    const r = getReticleRect();
+    let sx = (r.x - tr.offX) / tr.scale;
+    let sy = (r.y - tr.offY) / tr.scale;
+    let cw = r.w / tr.scale;
+    let ch = r.h / tr.scale;
+    if (sx < 0) { cw += sx; sx = 0; }
+    if (sy < 0) { ch += sy; sy = 0; }
+    if (sx + cw > sw) cw = sw - sx;
+    if (sy + ch > sh) ch = sh - sy;
+    if (cw < 8 || ch < 8) return;
+    ensureCropCanvas();
+    try {
+      cropCtx.drawImage(videoEl, sx, sy, cw, ch, 0, 0, CROP_SIZE, CROP_SIZE);
+    } catch (e) { return; }
+    let res = null;
+    try {
+      res = await mnModel.classify(cropCanvas, 3);
+    } catch (e) { return; }
+    const chosen = pickMnResult(res);
+    const t = performance.now();
+    centerHist.push({ t, info: chosen ? chosen.info : null, prob: chosen ? chosen.prob : 0 });
+    if (centerHist.length > 5) centerHist.shift();
+  }
+
+  function centerActiveInfo(now) {
+    if (!centerHist.length) return null;
+    const last = centerHist[centerHist.length - 1];
+    if (!last.info) return null;
+    if (now - last.t > 1400) return null;
+    let cnt = 0;
+    for (const h of centerHist) { if (h.info && h.info.id === last.info.id) cnt++; }
+    if (cnt < 2) return null;
+    return { info: last.info, prob: last.prob, hits: [last.info.id].concat(last.info.also || []) };
+  }
+
+  async function refineBestBox() {
+    if (!mnModel || videoEl.readyState < 2) return false;
+    const now = performance.now();
+    const sw = videoEl.videoWidth;
+    const sh = videoEl.videoHeight;
+    if (!sw || !sh) return false;
+    const areaV = sw * sh;
+    let best = null;
+    for (const p of latestPreds) {
+      if (!BY_CLS[p.class]) continue;
+      const b = p.bbox;
+      const area = b[2] * b[3];
+      if (area < areaV * 0.012) continue;
+      if (p.score < 0.30) continue;
+      const cx = b[0] + b[2] / 2;
+      const cy = b[1] + b[3] / 2;
+      const prev = refineByCls.get(p.class);
+      const fresh = prev && (now - prev.t < 1100) && (Math.abs(prev.cx - cx) < Math.max(b[2], b[3]) * 0.5) && (Math.abs(prev.cy - cy) < Math.max(b[2], b[3]) * 0.5);
+      if (fresh) continue;
+      let pri = Math.log(area + 1) + (now - (prev ? prev.t : 0)) / 4000;
+      if (refineNeed.has(p.class)) pri += 40;
+      if (board.some((c) => !c.found && (c.id === p.class || (c.also && c.also.indexOf(p.class) >= 0)))) pri += 15;
+      if (!best || pri > best.pri) best = { p, pri, cx, cy };
+    }
+    if (!best) return false;
+    const b = best.p.bbox;
+    const pad = Math.max(b[2], b[3]) * 0.12;
+    const sx = Math.max(0, b[0] - pad);
+    const sy = Math.max(0, b[1] - pad);
+    const ex = Math.min(sw, b[0] + b[2] + pad);
+    const ey = Math.min(sh, b[1] + b[3] + pad);
+    if (ex - sx < 12 || ey - sy < 12) return false;
+    ensureCropCanvas();
+    try {
+      cropCtx.drawImage(videoEl, sx, sy, ex - sx, ey - sy, 0, 0, CROP_SIZE, CROP_SIZE);
+    } catch (e) { return false; }
+    let res = null;
+    try {
+      res = await mnModel.classify(cropCanvas, 3);
+    } catch (e) { return true; }
+    const chosen = pickMnResult(res);
+    const t = performance.now();
+    refineByCls.set(best.p.class, {
+      entry: chosen ? chosen.info : null,
+      prob: chosen ? chosen.prob : 0,
+      t,
+      cx: best.cx,
+      cy: best.cy,
+    });
+    return true;
+  }
+
+  async function runMnJobOnce() {
+    if (!mnReady || mnBusy || !mnModel || mode !== 'camera') return;
+    mnBusy = true;
+    try {
+      mnJobCount++;
+      let did = false;
+      if (mnJobCount % 3 === 0) did = await refineBestBox();
+      if (!did) await centerScan();
+    } catch (e) {
+      // ignore
+    }
+    mnBusy = false;
+    lastMnTick = performance.now();
+  }
+
+  // ===== Rendering: boxes / reticle / seenBar =====
+  function drawBox(x, y, w, h, item, conf, isTarget, prog, detail, aiEst) {
+    const col = isTarget ? '#34d399' : (item.r ? RARITY_COL[item.r] : '#94a3b8');
     ctx.save();
     ctx.strokeStyle = col;
     ctx.lineWidth = isTarget ? 3.5 : 2;
@@ -1123,17 +2070,18 @@
     if (isTarget) { ctx.shadowColor = col; ctx.shadowBlur = 12; }
     ctx.strokeRect(x, y, w, h);
 
-    // Subtle tint fill
     ctx.fillStyle = col;
     ctx.globalAlpha = isTarget ? 0.12 : 0.05;
     ctx.fillRect(x, y, w, h);
 
-    // Label pill
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
+    const prefix = detail ? '🔍 ' : '';
+    const rt = item.r ? `[${item.r}] ` : '';
+    const est = aiEst ? '（AI推定）' : '';
     const txt = isTarget
-      ? `${item.emoji} [${item.r}] ${item.label} ${Math.round(prog * 100)}%`
-      : `${item.emoji} [${item.r}] ${item.label} ${Math.round(conf * 100)}%`;
+      ? `${prefix}${item.emoji} ${rt}${item.label}${est} ${Math.round(prog * 100)}%`
+      : `${prefix}${item.emoji} ${rt}${item.label}${est} ${Math.round(conf * 100)}%`;
     ctx.font = '700 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
     const tw = ctx.measureText(txt).width;
     const tagW = tw + 12;
@@ -1151,6 +2099,111 @@
     ctx.textBaseline = 'middle';
     ctx.fillText(txt, tx + 6, ty + tagH / 2 + 0.5);
     ctx.restore();
+  }
+
+  function drawReticle(now) {
+    if (mode !== 'camera') return;
+    const r = getReticleRect();
+    const act = centerActiveInfo(now);
+    let col = 'rgba(255,255,255,0.55)';
+    let label = mnReady ? '🔍 詳細AI' : (mnLoading ? '🔍 詳細AI 読込中…' : '🔍 詳細AI なし（COCOのみ）');
+    if (act) {
+      const target = board.some((c) => !c.found && act.hits.indexOf(c.id) >= 0);
+      col = target ? '#34d399' : '#c084fc';
+      label = `🔍 ${act.info.emoji} ${act.info.r ? '[' + act.info.r + '] ' : ''}${act.info.label}${act.info.isEnglishOnly ? '（AI推定）' : ''} ${Math.round(act.prob * 100)}%`;
+    }
+    const L = Math.min(22, r.w * 0.18);
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = act ? 3 : 2;
+    ctx.globalAlpha = act ? 1 : 0.72;
+    if (act) { ctx.shadowColor = col; ctx.shadowBlur = 10; }
+    const corners = [
+      [r.x, r.y, 1, 1], [r.x + r.w, r.y, -1, 1],
+      [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1],
+    ];
+    for (const c of corners) {
+      ctx.beginPath();
+      ctx.moveTo(c[0] + c[2] * L, c[1]);
+      ctx.lineTo(c[0], c[1]);
+      ctx.lineTo(c[0], c[1] + c[3] * L);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const bw = tw + 14;
+    const bh = 22;
+    const lx = Math.max(4, Math.min(viewW - bw - 4, r.x + r.w / 2 - bw / 2));
+    const ly = r.y + r.h + 6;
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = 'rgba(8, 13, 24, 0.82)';
+    ctx.fillRect(lx, ly, bw, bh);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(lx, ly, bw, bh);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f8fafc';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx + 7, ly + bh / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function chipHtml(kind, e, score, isTarget, aiEst) {
+    const pct = Math.round(score * 100);
+    const col = isTarget ? '#34d399' : (e.r ? RARITY_COL[e.r] : 'rgba(255,255,255,0.3)');
+    const badge = kind === 'coco' ? '<span class="sb coco">📦枠</span>' : '<span class="sb mn">🔍詳細</span>';
+    const rt = e.r ? ` [${e.r}]` : '';
+    const est = aiEst ? '（AI推定）' : '';
+    return `<span class="seen-chip${isTarget ? ' target' : ''}" style="border-color:${col}">${badge}${e.emoji}${rt} ${esc(e.label)}${est} ${pct}%</span>`;
+  }
+
+  function buildSeenHtml(now) {
+    const map = new Map(); // key -> {kind, entry, score, target, aiEst}
+    function put(kind, entry, score) {
+      if (entry.isEnglishOnly && !engOn) return;
+      if (entry.r === null && !engOn) return;
+      const hits = [entry.id].concat(entry.also || []);
+      const target = board.some((c) => !c.found && hits.indexOf(c.id) >= 0);
+      const key = (kind === 'coco' ? 'c:' : 'm:') + entry.id;
+      const prev = map.get(key);
+      if (!prev || score > prev.score) {
+        map.set(key, { kind, entry, score, target, aiEst: !!entry.isEnglishOnly });
+      } else if (target) {
+        prev.target = true;
+      }
+    }
+    // COCO box detections
+    const seenCocoScores = new Map();
+    for (const p of latestPreds) {
+      const item = BY_CLS[p.class];
+      if (!item) continue;
+      const prev = seenCocoScores.get(item.id);
+      if (!prev || p.score > prev.score) seenCocoScores.set(item.id, { item, score: p.score });
+    }
+    for (const s of seenCocoScores.values()) put('coco', s.item, s.score);
+    // Box refinement (detail AI on COCO boxes)
+    for (const p of latestPreds) {
+      const ref = getRefineForPred(p, now);
+      if (ref && ref.entry) put('mn', ref.entry, ref.prob);
+    }
+    // Center reticle (detail AI)
+    const cAct = centerActiveInfo(now);
+    if (cAct) put('mn', cAct.info, cAct.prob);
+
+    if (map.size === 0) return '<span class="seen-chip">映っている物：探索中…</span>';
+    const arr = Array.from(map.values()).sort((a, b) => (b.target ? 1 : 0) - (a.target ? 1 : 0) || b.score - a.score);
+    return arr.slice(0, 10).map((x) => chipHtml(x.kind, x.entry, x.score, x.target, x.aiEst)).join('');
+  }
+
+  function updateSeenBar(now) {
+    if (now - lastSeenAt < 140) return;
+    lastSeenAt = now;
+    const html = buildSeenHtml(now);
+    if (html !== lastSeenHtml) {
+      seenBar.innerHTML = html;
+      lastSeenHtml = html;
+    }
   }
 
   let lastFrame = performance.now();
@@ -1175,17 +2228,17 @@
 
     if (mode === 'camera') {
       runDetect(now);
+      if (mnReady && !mnBusy && now - lastMnTick >= MN_INTERVAL) {
+        runMnJobOnce();
+      }
       const sw = videoEl.videoWidth || viewW;
       const sh = videoEl.videoHeight || viewH;
       const tr = getCoverTransform(sw, sh);
 
-      // Draw live camera frame directly onto Canvas -> fixes iOS Safari bottom-right shift AND guarantees exact box alignment!
+      // Live camera frame drawn directly onto canvas (fixes iOS Safari bottom-right shift)
       if (videoEl.readyState >= 2) {
         ctx.drawImage(videoEl, tr.offX, tr.offY, tr.drawW, tr.drawH);
       }
-
-      const seenClasses = new Set();
-      const seenLabels = new Map();
 
       for (const p of latestPreds) {
         const item = BY_CLS[p.class];
@@ -1195,42 +2248,48 @@
         const y = tr.offY + by * tr.scale;
         const w = bw * tr.scale;
         const h = bh * tr.scale;
-
-        const targetIdx = board.findIndex((c) => !c.found && c.cls === p.class);
-        const isTarget = targetIdx >= 0;
+        const ref = getRefineForPred(p, now);
+        const detEntry = ref && ref.entry ? ref.entry : item;
+        const hits = [item.id].concat(ref && ref.entry ? [ref.entry.id].concat(ref.entry.also || []) : []);
+        let matched = null;
+        for (const c of board) {
+          if (!c.found && hits.indexOf(c.id) >= 0) { matched = c; break; }
+        }
+        const isTarget = !!matched;
         if (isTarget) {
-          seenClasses.add(p.class);
-          drawBox(x, y, w, h, item, p.score, true, board[targetIdx].prog);
+          drawBox(x, y, w, h, detEntry, p.score, true, matched.prog, !!(ref && ref.entry), !!(ref && ref.entry && ref.entry.isEnglishOnly));
         } else if (showAllBoxes) {
-          drawBox(x, y, w, h, item, p.score, false, 0);
-        }
-
-        const prevBest = seenLabels.get(p.class);
-        if (!prevBest || p.score > prevBest.score) {
-          seenLabels.set(p.class, { item, score: p.score, isTarget });
+          drawBox(x, y, w, h, detEntry, ref && ref.entry ? ref.prob : p.score, false, 0, !!(ref && ref.entry), !!(ref && ref.entry && ref.entry.isEnglishOnly));
         }
       }
 
-      // Always show detected object names strip under the top HUD
-      if (seenLabels.size === 0) {
-        seenBar.innerHTML = '<span class="seen-chip">映っている物：探索中…</span>';
-      } else {
-        const chips = [];
-        const sorted = Array.from(seenLabels.values()).sort((a, b) => (b.isTarget ? 1 : 0) - (a.isTarget ? 1 : 0) || b.score - a.score);
-        for (const s of sorted.slice(0, 8)) {
-          const pct = Math.round(s.score * 100);
-          chips.push(`<span class="seen-chip${s.isTarget ? ' target' : ''}" style="border-color:${s.isTarget ? '#34d399' : RARITY_COL[s.item.r]}">${s.item.emoji} [${s.item.r}] ${s.item.label} ${pct}%</span>`);
+      drawReticle(now);
+      updateSeenBar(now);
+
+      // Lock-on hit ids for this frame
+      const hitIds = new Set();
+      for (const p of latestPreds) {
+        const item = BY_CLS[p.class];
+        if (!item) continue;
+        hitIds.add(item.id);
+        const ref = getRefineForPred(p, now);
+        if (ref && ref.entry) {
+          hitIds.add(ref.entry.id);
+          const al = ref.entry.also || [];
+          for (const a of al) hitIds.add(a);
         }
-        seenBar.innerHTML = chips.join('');
+      }
+      const cAct = centerActiveInfo(now);
+      if (cAct) {
+        for (const hid of cAct.hits) hitIds.add(hid);
       }
 
-      // Advance lock-on progress (~0.6s hold)
       let dirty = false;
       board.forEach((cell, i) => {
         if (cell.found) return;
         const prev = cell.prog;
-        if (seenClasses.has(cell.cls)) {
-          cell.prog = Math.min(1, cell.prog + dt * 1.65);
+        if (hitIds.has(cell.id)) {
+          cell.prog = Math.min(1, cell.prog + dt / LOCK_HOLD);
           if (cell.prog >= 1) { markFound(i); return; }
         } else {
           cell.prog = Math.max(0, cell.prog - dt * 1.1);
@@ -1264,7 +2323,85 @@
     }
   }
 
-  // Custom Picker Rendering
+  // ===== English-label toggle =====
+  function getEngOnlyList() {
+    if (engOnlyCache) return engOnlyCache;
+    const seen = new Set();
+    const list = [];
+    for (const nm of MN_ALL_NAMES) {
+      const k = nm.toLowerCase();
+      if (RAW_TO_ID[k]) continue;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const e = {
+        id: 'en:' + k, src: 'english', label: nm, kana: '', emoji: '🔍',
+        env: 'both', r: 'R', cat: 'english', also: [], pick: true, isEnglishOnly: true,
+      };
+      ENG_BY_ID[e.id] = e;
+      list.push(e);
+    }
+    engOnlyCache = list;
+    return list;
+  }
+
+  function getEntryById(id) {
+    return BY_ID[id] || ENG_BY_ID[id] || null;
+  }
+
+  function getPickableList(includeEng) {
+    if (!includeEng) return BASE_PICKABLE;
+    return BASE_PICKABLE.concat(getEngOnlyList());
+  }
+
+  function syncEngUi() {
+    engOffBtn.classList.toggle('active', !engOn);
+    engOnBtn.classList.toggle('active', engOn);
+    engTogBtn.textContent = engOn ? '英語 ON' : '英語 OFF';
+    engTogBtn.classList.toggle('active', engOn);
+    engDesc.textContent = engOn
+      ? 'ON：日本語にないImageNetクラスも英語（AI推定）で検知表示。カスタムお題にも追加されます。'
+      : 'OFF：日本語登録クラスだけを表示・お題も日本語のみ（英語ラベルなし）。';
+  }
+
+  function setEngOn(v) {
+    v = !!v;
+    if (engOn === v) { syncEngUi(); return; }
+    engOn = v;
+    try { localStorage.setItem('arbingo_eng_on', v ? '1' : '0'); } catch (e) {}
+    if (!engOn) {
+      // remove English-only custom selections
+      customSelected = customSelected.filter((id) => id.indexOf('en:') !== 0);
+      // replace English-only targets on the live board with Japanese ones (silently)
+      if (board.length) {
+        let changed = false;
+        const used = new Set(board.map((c) => c.id));
+        for (let i = 0; i < board.length; i++) {
+          const c = board[i];
+          if (c.src !== 'english') continue;
+          if (c.found) { score = Math.max(0, score - (RARITY_PTS[c.r] || 0)); }
+          const pool = getPoolByEnv(envMode).filter((x) => !used.has(x.id));
+          const sameR = pool.filter((x) => x.r === c.r);
+          const src = sameR.length ? sameR : pool;
+          if (src.length) {
+            const ne = src[Math.floor(Math.random() * src.length)];
+            used.delete(c.id);
+            used.add(ne.id);
+            board[i] = Object.assign({}, ne, { found: false, prog: 0, inLine: false });
+          }
+          changed = true;
+        }
+        if (changed) { computeRefineNeed(); renderBoard(); }
+      }
+    }
+    syncEngUi();
+    updateCustomUi();
+    if (pickerModal.classList.contains('open')) {
+      renderPickerFilters();
+      renderPicker();
+    }
+  }
+
+  // ===== Custom Picker =====
   function updateCustomUi() {
     openPickerBtn.style.display = boardMode === 'custom' ? 'block' : 'none';
     openPickerBtn.textContent = `お題を9個えらぶ（${customSelected.length}/9）`;
@@ -1278,30 +2415,82 @@
     }
   }
 
-  function renderPicker() {
-    let items = getPoolByEnv(pickerEnv);
-    if (pickerR !== 'all') items = items.filter((it) => it.r === pickerR);
-    pickerGrid.innerHTML = '';
-    for (const it of items) {
-      const sel = customSelected.includes(it.cls);
-      const card = document.createElement('div');
-      card.className = 'p-card' + (sel ? ' selected' : '');
-      card.innerHTML = `<span class="rtag ${it.r}">${it.r}</span><div class="emoji">${it.emoji}</div><div class="label">${it.label}</div>`;
-      card.addEventListener('click', () => {
-        const idx = customSelected.indexOf(it.cls);
-        if (idx >= 0) {
-          customSelected.splice(idx, 1);
-        } else if (customSelected.length < 9) {
-          customSelected.push(it.cls);
-        } else {
-          showToast('9個まで選べます', true);
-          return;
-        }
-        updateCustomUi();
-        renderPicker();
-      });
-      pickerGrid.appendChild(card);
+  function searchNorm(s) {
+    if (!s) return '';
+    return String(s).normalize('NFKC').toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+      .replace(/[\s　・\-_ー]/g, '');
+  }
+
+  function searchTextFor(e) {
+    if (e._st !== undefined) return e._st;
+    let t = (e.label || '') + ' ' + (e.kana || '');
+    if (e.cls) t += ' ' + e.cls;
+    if (e.raw) t += ' ' + e.raw.join(' ');
+    e._st = searchNorm(t);
+    return e._st;
+  }
+
+  function filterPickerItems() {
+    let items = getPickableList(engOn);
+    if (pickerEnv !== 'all') items = items.filter((e) => e.env === pickerEnv || e.env === 'both');
+    if (pickerR !== 'all') items = items.filter((e) => e.r === pickerR);
+    if (pickerCat !== 'all') items = items.filter((e) => e.cat === pickerCat);
+    const q = searchNorm(pickerQuery);
+    if (q) items = items.filter((e) => searchTextFor(e).indexOf(q) >= 0);
+    return items;
+  }
+
+  function renderPickerFilters() {
+    const all = getPickableList(engOn);
+    const envCount = (mode) => all.filter((e) => e.env === mode || e.env === 'both').length;
+    pickerEnvFilter.innerHTML =
+      `<button class="f-chip${pickerEnv === 'all' ? ' active' : ''}" data-env="all">すべて(${all.length})</button>` +
+      `<button class="f-chip${pickerEnv === 'home' ? ' active' : ''}" data-env="home">🏠 部屋の中(${envCount('home')})</button>` +
+      `<button class="f-chip${pickerEnv === 'out' ? ' active' : ''}" data-env="out">🚶 外(${envCount('out')})</button>`;
+
+    const catCount = {};
+    all.forEach((e) => { catCount[e.cat] = (catCount[e.cat] || 0) + 1; });
+    let catHtml = `<button class="f-chip${pickerCat === 'all' ? ' active' : ''}" data-cat="all">全カテゴリ</button>`;
+    for (const c of CATS) {
+      const n = catCount[c.id] || 0;
+      if (!n) continue;
+      catHtml += `<button class="f-chip${pickerCat === c.id ? ' active' : ''}" data-cat="${c.id}">${c.emoji} ${c.label}(${n})</button>`;
     }
+    if (engOn) {
+      catHtml += `<button class="f-chip${pickerCat === 'english' ? ' active' : ''}" data-cat="english">🔤 英語のみ・AI推定(${catCount.english || 0})</button>`;
+    } else if (pickerCat === 'english') {
+      pickerCat = 'all';
+    }
+    pickerCatFilter.innerHTML = catHtml;
+
+    const rCount = { R: 0, SR: 0, SSR: 0, LR: 0 };
+    all.forEach((e) => { if (rCount[e.r] !== undefined) rCount[e.r]++; });
+    let rHtml = `<button class="f-chip${pickerR === 'all' ? ' active' : ''}" data-r="all">全レア</button>`;
+    for (const rr of ['R', 'SR', 'SSR', 'LR']) {
+      rHtml += `<button class="f-chip${pickerR === rr ? ' active' : ''}" data-r="${rr}">${rr}(${rCount[rr]})</button>`;
+    }
+    pickerRarityFilter.innerHTML = rHtml;
+  }
+
+  function renderPicker() {
+    const items = filterPickerItems();
+    pickerShown.textContent = `${items.length}件`;
+    const MAXRENDER = 600;
+    const view = items.slice(0, MAXRENDER);
+    let html = '';
+    for (const e of view) {
+      const sel = customSelected.indexOf(e.id) >= 0;
+      const rt = e.isEnglishOnly ? 'EN' : e.r;
+      html += `<div class="p-card${sel ? ' selected' : ''}" data-id="${esc(e.id)}"><span class="rtag ${rt}">${rt}</span><div class="emoji">${e.emoji}</div><div class="label">${esc(e.label)}</div></div>`;
+    }
+    if (items.length > MAXRENDER) {
+      html += `<div class="picker-more">ほか ${items.length - MAXRENDER}件。検索やフィルターで絞り込んでね</div>`;
+    }
+    if (items.length === 0) {
+      html += `<div class="picker-more">みつかりませんでした。ことばを変えてみてね</div>`;
+    }
+    pickerGrid.innerHTML = html;
   }
 
   // Start / Stop
@@ -1343,6 +2532,8 @@
     startScreen.style.display = 'none';
     hudTop.style.display = 'flex';
     bingoDock.style.display = 'flex';
+    lastSeenHtml = '';
+    lastSeenAt = 0;
     pickBoard();
     lastFrame = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
@@ -1356,6 +2547,8 @@
     videoEl.srcObject = null;
     mode = null;
     latestPreds = [];
+    refineByCls = new Map();
+    centerHist = [];
     hudTop.style.display = 'none';
     bingoDock.style.display = 'none';
     winModal.classList.remove('open');
@@ -1386,34 +2579,66 @@
     updateCustomUi();
   });
 
+  engOffBtn.addEventListener('click', () => setEngOn(false));
+  engOnBtn.addEventListener('click', () => setEngOn(true));
+  engTogBtn.addEventListener('click', () => setEngOn(!engOn));
+
   openPickerBtn.addEventListener('click', () => {
+    renderPickerFilters();
     renderPicker();
     pickerModal.classList.add('open');
   });
   pickerDoneBtn.addEventListener('click', () => pickerModal.classList.remove('open'));
   pickerFillBtn.addEventListener('click', () => {
     const used = new Set(customSelected);
-    const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.cls)));
-    while (customSelected.length < 9 && fill.length > 0) customSelected.push(fill.pop().cls);
+    const fill = shuffleArr(getPoolByEnv(envMode).filter((x) => !used.has(x.id)));
+    while (customSelected.length < 9 && fill.length > 0) customSelected.push(fill.pop().id);
     updateCustomUi();
     renderPicker();
   });
 
-  document.querySelectorAll('#pickerEnvFilter .f-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      pickerEnv = chip.dataset.env;
-      document.querySelectorAll('#pickerEnvFilter .f-chip').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
-      renderPicker();
-    });
+  pickerSearch.addEventListener('input', () => {
+    pickerQuery = pickerSearch.value || '';
+    renderPicker();
   });
-  document.querySelectorAll('#pickerRarityFilter .f-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      pickerR = chip.dataset.r;
-      document.querySelectorAll('#pickerRarityFilter .f-chip').forEach((c) => c.classList.remove('active'));
-      chip.classList.add('active');
-      renderPicker();
-    });
+
+  pickerEnvFilter.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.f-chip');
+    if (!b) return;
+    pickerEnv = b.dataset.env;
+    renderPickerFilters();
+    renderPicker();
+  });
+  pickerCatFilter.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.f-chip');
+    if (!b) return;
+    pickerCat = b.dataset.cat;
+    renderPickerFilters();
+    renderPicker();
+  });
+  pickerRarityFilter.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.f-chip');
+    if (!b) return;
+    pickerR = b.dataset.r;
+    renderPickerFilters();
+    renderPicker();
+  });
+
+  pickerGrid.addEventListener('click', (ev) => {
+    const card = ev.target.closest('.p-card');
+    if (!card) return;
+    const id = card.dataset.id;
+    const idx = customSelected.indexOf(id);
+    if (idx >= 0) {
+      customSelected.splice(idx, 1);
+    } else if (customSelected.length < 9) {
+      customSelected.push(id);
+    } else {
+      showToast('9個まで選べます', true);
+      return;
+    }
+    updateCustomUi();
+    renderPicker();
   });
 
   startCamBtn.addEventListener('click', startCamera);
@@ -1441,6 +2666,10 @@
     boardWrap.style.display = boardVisible ? 'block' : 'none';
     toggleBoardBtn.textContent = boardVisible ? '隠す' : '表示';
   });
+
+  // init UI from saved prefs
+  syncEngUi();
+  updateCustomUi();
 })();
 </script>
 </body>
